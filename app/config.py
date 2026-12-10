@@ -15,7 +15,7 @@ from functools import cached_property
 from typing import Literal
 from urllib.parse import quote
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -41,6 +41,14 @@ class Settings(BaseSettings):
     postgres_db: str
     postgres_user: str
     postgres_password: str
+    # Per worker process: workers x (pool + overflow) must stay below the
+    # server's max_connections. Timeouts keep one slow query or a stuck
+    # transaction from holding a connection (and its row locks) forever.
+    db_pool_size: int = Field(default=10, gt=0)
+    db_max_overflow: int = Field(default=10, ge=0)
+    db_pool_timeout_seconds: int = Field(default=10, gt=0)
+    db_statement_timeout_ms: int = Field(default=15_000, gt=0)
+    db_idle_in_transaction_timeout_ms: int = Field(default=30_000, gt=0)
 
     # ---- Redis — individual fields, source of truth ----
     redis_host: str = "localhost"
@@ -105,6 +113,27 @@ class Settings(BaseSettings):
         """Redis URL assembled in memory from the individual fields."""
         auth = f":{quote(self.redis_password, safe='')}@" if self.redis_password else ""
         return f"redis://{auth}{self.redis_host}:{self.redis_port}/{self.redis_db}"
+
+    @model_validator(mode="after")
+    def _production_guards(self) -> Settings:
+        """Refuse to boot production with development-only settings."""
+        if self.app_env != "production":
+            return self
+        problems = []
+        if self.use_fixed_otp:
+            problems.append("USE_FIXED_OTP must be false (anyone could reset any password)")
+        if self.jwt_access_secret == self.jwt_refresh_secret:
+            problems.append("JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must differ")
+        for name in ("jwt_access_secret", "jwt_refresh_secret"):
+            value = getattr(self, name)
+            if len(value) < 32 or "changeme" in value:
+                problems.append(f"{name.upper()} must be a random value of 32+ characters")
+        for name in ("api_base_url", "web_base_url", "media_local_base_url"):
+            if "localhost" in getattr(self, name) or "127.0.0.1" in getattr(self, name):
+                problems.append(f"{name.upper()} still points at localhost")
+        if problems:
+            raise ValueError("Unsafe production settings: " + "; ".join(problems))
+        return self
 
     @property
     def docs_url(self) -> str | None:

@@ -3,7 +3,7 @@ import { BrandLogo } from '@components/layout/BrandLogo';
 import { Button } from '@components/ui/Button';
 import { ScrollIcon, ShieldIcon, StoreIcon, UsersIcon } from '@components/ui/icons';
 import { cn } from '@lib/cn';
-import { clearStoredSession } from '@lib/session';
+import { signOut } from '@lib/session';
 import { useAuthStore } from '@stores/auth';
 import { NavLink, useNavigate } from 'react-router-dom';
 
@@ -26,7 +26,7 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   const handleSignOut = () => {
     onNavigate?.();
-    clearStoredSession();
+    signOut();
     void navigate('/', { replace: true });
   };
 

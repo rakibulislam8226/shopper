@@ -3,6 +3,7 @@ import { AuthInput } from '@components/auth/AuthInput';
 import { AuthShell } from '@components/auth/AuthShell';
 import { Button } from '@components/ui/Button';
 import { LockIcon, PhoneIcon } from '@components/ui/icons';
+import { startSession } from '@lib/session';
 import { useAuthStore, useIsAuthenticated } from '@stores/auth';
 import { type FormEvent, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
@@ -16,7 +17,6 @@ export function AdminLoginPage() {
   const navigate = useNavigate();
   const isAuthenticated = useIsAuthenticated();
   const isSuperuser = useAuthStore((state) => state.isSuperuser);
-  const setSession = useAuthStore((state) => state.setSession);
   const login = useLogin();
 
   const [phone, setPhone] = useState('');
@@ -38,7 +38,7 @@ export function AdminLoginPage() {
             return;
           }
 
-          setSession(data.user.name, data.tokens, data.user.active_shop?.uid, true);
+          startSession(data.user.name, data.tokens, data.user.active_shop?.uid, true);
           void navigate('/admin', { replace: true });
         },
       },
@@ -72,7 +72,13 @@ export function AdminLoginPage() {
           placeholder="••••••••"
         />
 
-        <Button type="submit" size="lg" fullWidth isLoading={login.isPending} loadingText="Signing in…">
+        <Button
+          type="submit"
+          size="lg"
+          fullWidth
+          isLoading={login.isPending}
+          loadingText="Signing in…"
+        >
           Sign in
         </Button>
       </form>

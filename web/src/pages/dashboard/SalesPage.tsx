@@ -1,4 +1,4 @@
-import { type Product, useProducts } from '@api/products';
+import { type Product, useProductPicker } from '@api/products';
 import { type CheckoutItem, type Sale, useCheckout, useReturnSale, useSales } from '@api/sales';
 import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
@@ -13,11 +13,9 @@ import { StatusPill } from '@components/ui/StatusPill';
 import { toFieldErrors } from '@lib/apiErrors';
 import { formatCurrency, formatDateTime } from '@lib/format';
 import { useAuthStore } from '@stores/auth';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, useMemo, useState } from 'react';
 
 const PAGE_SIZE = 10;
-/** Product pickers load one page of the catalogue; the backend caps a page at 100. */
-const PICKER_LIMIT = 100;
 const ALL = 'all';
 
 type Period = 'today' | '7d' | '30d' | 'all';
@@ -70,7 +68,11 @@ function SalesSection({ shopUid }: { shopUid: string }) {
   const [returning, setReturning] = useState<Sale | null>(null);
 
   const start = useMemo(() => periodStart(period), [period]);
-  const products = useProducts(shopUid, { status: 'all', limit: PICKER_LIMIT });
+  const productPicker = useProductPicker(
+    shopUid,
+    'all',
+    productFilter === ALL ? null : productFilter,
+  );
   const { data, isLoading, isError } = useSales(shopUid, {
     productUid: productFilter === ALL ? undefined : productFilter,
     start,
@@ -81,7 +83,7 @@ function SalesSection({ shopUid }: { shopUid: string }) {
   const canManage = data?.viewer_role === 'owner' || data?.viewer_role === 'manager';
   const productOptions = [
     { value: ALL, label: 'All products' },
-    ...(products.data?.products ?? []).map((product) => ({
+    ...productPicker.products.map((product) => ({
       value: product.uid,
       label: product.name,
     })),
@@ -121,6 +123,7 @@ function SalesSection({ shopUid }: { shopUid: string }) {
               setPage(1);
             }}
             options={productOptions}
+            onQueryChange={productPicker.onQueryChange}
             placeholder="Filter by product…"
           />
         </div>
@@ -276,7 +279,6 @@ interface CartLine extends CheckoutItem {
 }
 
 function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void }) {
-  const products = useProducts(shopUid, { status: 'active', limit: PICKER_LIMIT });
   const checkout = useCheckout();
   const fieldErrors = toFieldErrors(checkout.error);
 
@@ -286,9 +288,10 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
   const [unitPrice, setUnitPrice] = useState('');
   const [soldFor, setSoldFor] = useState('');
   const [lineError, setLineError] = useState<string | null>(null);
+  const picker = useProductPicker(shopUid, 'active', productUid || null);
 
   const inCart = new Set(cart.map((line) => line.product_uid));
-  const sellable = (products.data?.products ?? []).filter(
+  const sellable = picker.products.filter(
     (product) => Number(product.stock_quantity) > 0 && !inCart.has(product.uid),
   );
   const selected = sellable.find((product) => product.uid === productUid);
@@ -324,6 +327,12 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
     setLineError(null);
   };
 
+  const handleLineKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    if (event.target.type === 'number') addLine();
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (cart.length === 0) return;
@@ -343,7 +352,8 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-      <div className="rounded-xl border border-edge-strong p-4">
+      {/* Enter inside the line inputs adds the line; it must never submit the sale. */}
+      <div className="rounded-xl border border-edge-strong p-4" onKeyDown={handleLineKeyDown}>
         <div className="grid gap-4 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end">
           <Combobox
             label="Product"
@@ -354,6 +364,7 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
               setLineError(null);
             }}
             options={options}
+            onQueryChange={picker.onQueryChange}
             placeholder="Search for a product…"
           />
           <NumberField label="Quantity" value={quantity} onChange={setQuantity} min="0.01" />

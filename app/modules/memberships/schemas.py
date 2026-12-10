@@ -34,6 +34,10 @@ class AddMemberRequest(BaseModel):
 
     @model_validator(mode="after")
     def _validate(self) -> AddMemberRequest:
+        self.name = self.name.strip()
+        self.phone = self.phone.strip()
+        if not self.name:
+            raise ValueError("Name is required")
         if self.password != self.confirm_password:
             raise ValueError("Password and confirm password do not match")
         if self.role not in _ADDABLE_ROLES:

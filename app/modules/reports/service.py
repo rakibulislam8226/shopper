@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import AppError
 from app.db.enums import MembershipRole
 from app.modules.expenses.repository import total_between as expenses_between
-from app.modules.memberships.repository import get_active_membership
+from app.modules.memberships.access import require_shop_member
 from app.modules.reports import repository as repo
 from app.modules.reports.schemas import (
     DailyPoint,
@@ -28,7 +28,6 @@ from app.modules.reports.schemas import (
     PeriodTotals,
     TopProduct,
 )
-from app.modules.shops.repository import get_shop_by_uid
 
 _SHOP_NOT_FOUND = "Shop not found"
 _UNKNOWN_TIMEZONE = "Unknown time zone"
@@ -87,12 +86,7 @@ async def overview(
     tz: str,
     low_stock_threshold: Decimal,
 ) -> OverviewResponse:
-    shop = await get_shop_by_uid(db, shop_uid)
-    if shop is None:
-        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
-    membership = await get_active_membership(db, user_id=user_id, shop_id=shop.id)
-    if membership is None:
-        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
+    shop, membership = await require_shop_member(db, shop_uid=shop_uid, user_id=user_id)
 
     zone = resolve_timezone(tz)
     window = period_window(days, zone)

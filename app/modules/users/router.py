@@ -52,6 +52,13 @@ async def refresh(
     )
 
 
+@router.post("/logout", summary="Revoke the caller's refresh token")
+@rate_limit(times=30, seconds=60)
+async def logout(payload: RefreshRequest) -> JSONResponse:
+    await service.logout(payload.refresh_token)
+    return success_response(message="Signed out", status_code=status.HTTP_200_OK)
+
+
 @router.get("/me/shops", summary="List the shops the caller belongs to")
 async def list_my_shops(
     db: AsyncSession = Depends(get_db),

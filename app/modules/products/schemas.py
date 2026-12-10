@@ -6,9 +6,13 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.validation import blank_to_none, reject_explicit_null
 from app.db.enums import MembershipRole
+
+_MAX_MONEY = Decimal("99999999.99")
+_STRIP = ConfigDict(str_strip_whitespace=True)
 
 
 class ProductCategoryPublic(BaseModel):
@@ -19,6 +23,8 @@ class ProductCategoryPublic(BaseModel):
 
 
 class CreateCategoryRequest(BaseModel):
+    model_config = _STRIP
+
     name: str = Field(min_length=1, max_length=255)
 
 
@@ -41,12 +47,16 @@ class ProductPublic(BaseModel):
 
 
 class CreateProductRequest(BaseModel):
+    model_config = _STRIP
+
     name: str = Field(min_length=1, max_length=255)
     sku: str | None = Field(default=None, max_length=64)
     unit: str = Field(min_length=1, max_length=32)
     description: str | None = Field(default=None, max_length=2000)
-    min_price: Decimal | None = Field(default=None, ge=0)
+    min_price: Decimal | None = Field(default=None, ge=0, le=_MAX_MONEY, decimal_places=2)
     category_uid: UUID | None = None
+
+    _blank = field_validator("sku", "description", mode="before")(blank_to_none)
 
 
 class UpdateProductRequest(BaseModel):
@@ -56,12 +66,21 @@ class UpdateProductRequest(BaseModel):
     as-is — the two are told apart via ``model_fields_set``, not the value.
     """
 
+    model_config = _STRIP
+
     name: str | None = Field(default=None, min_length=1, max_length=255)
     sku: str | None = Field(default=None, max_length=64)
     unit: str | None = Field(default=None, min_length=1, max_length=32)
     description: str | None = Field(default=None, max_length=2000)
-    min_price: Decimal | None = Field(default=None, ge=0)
+    min_price: Decimal | None = Field(default=None, ge=0, le=_MAX_MONEY, decimal_places=2)
     category_uid: UUID | None = None
+
+    _blank = field_validator("sku", "description", mode="before")(blank_to_none)
+
+    @model_validator(mode="after")
+    def _required_stay_set(self) -> UpdateProductRequest:
+        reject_explicit_null(self, "name", "unit")
+        return self
 
 
 class ProductsListResponse(BaseModel):

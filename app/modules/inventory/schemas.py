@@ -12,6 +12,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.validation import is_future_date
 from app.db.enums import InventoryMovementType, MembershipRole
 
 # Numeric(12, 2) holds at most 10 integer digits. Inputs are capped well below
@@ -84,7 +85,7 @@ class StockInRequest(BaseModel):
     @field_validator("purchased_at")
     @classmethod
     def _not_in_future(cls, value: date | None) -> date | None:
-        if value is not None and value > date.today():
+        if value is not None and is_future_date(value):
             raise ValueError("Purchase date can't be in the future")
         return value
 

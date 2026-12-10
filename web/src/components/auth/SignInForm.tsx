@@ -3,7 +3,7 @@ import { AuthInput } from '@components/auth/AuthInput';
 import { Button } from '@components/ui/Button';
 import { LockIcon, PhoneIcon } from '@components/ui/icons';
 import { isSafeRedirect } from '@lib/session';
-import { useAuthStore } from '@stores/auth';
+import { startSession } from '@lib/session';
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -16,7 +16,6 @@ const SUPERUSER_BLOCKED_MESSAGE = 'Invalid phone number or password';
 export function SignInForm() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const setSession = useAuthStore((state) => state.setSession);
   const login = useLogin();
 
   const [phone, setPhone] = useState('');
@@ -38,7 +37,7 @@ export function SignInForm() {
             return;
           }
 
-          setSession(data.user.name, data.tokens, data.user.active_shop?.uid, false);
+          startSession(data.user.name, data.tokens, data.user.active_shop?.uid, false);
           void navigate(isSafeRedirect(next) ? next : '/dashboard', { replace: true });
         },
       },

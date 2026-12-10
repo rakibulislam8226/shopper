@@ -1,7 +1,12 @@
+import { type TokenPair } from '@api/auth';
+import { queryClient } from '@app/queryClient';
 import { useAuthStore } from '@stores/auth';
 
 /** Route the user signs in on. */
 export const LOGIN_PATH = '/login';
+
+/** Route platform admins sign in on. */
+export const ADMIN_LOGIN_PATH = '/login/_admn';
 
 /**
  * Whether a redirect target is safe to send the browser to.
@@ -31,6 +36,43 @@ export function clearStoredSession(): void {
 }
 
 /**
+ * Sign in: store the new session and drop every cached query.
+ *
+ * Cached data belongs to whoever was signed in before (possibly another
+ * user on the same browser), so it must never be shown to this session.
+ */
+export function startSession(
+  name: string,
+  tokens: TokenPair,
+  activeShopUid: string | null = null,
+  isSuperuser = false,
+): void {
+  queryClient.clear();
+  useAuthStore.getState().setSession(name, tokens, activeShopUid, isSuperuser);
+}
+
+/**
+ * User-initiated sign-out: revoke the refresh token server-side, then wipe
+ * the local session and every cached query.
+ *
+ * The revoke call is fire-and-forget (`keepalive` lets it finish even when
+ * the page navigates away); the local sign-out never waits on the network.
+ */
+export function signOut(): void {
+  const { refreshToken } = useAuthStore.getState();
+  if (refreshToken) {
+    void fetch('/api/users/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      keepalive: true,
+    }).catch(() => undefined);
+  }
+  clearStoredSession();
+  queryClient.clear();
+}
+
+/**
  * Tear down the session and send the user to the login page.
  *
  * Called from the axios interceptors, which live outside React and have no
@@ -39,16 +81,20 @@ export function clearStoredSession(): void {
  * caches included) that belonged to the dead session.
  */
 export function endSession(): void {
+  const { isSuperuser } = useAuthStore.getState();
   clearStoredSession();
 
-  // Already on (or heading to) the login page — nothing to redirect.
+  // Platform admins sign in on their own page, never the shop login.
+  const loginPath = isSuperuser ? ADMIN_LOGIN_PATH : LOGIN_PATH;
+
+  // Already on (or heading to) a login page — nothing to redirect.
   if (window.location.pathname.startsWith(LOGIN_PATH)) return;
 
   const next = `${window.location.pathname}${window.location.search}`;
   const target =
     isSafeRedirect(next) && next !== '/'
-      ? `${LOGIN_PATH}?next=${encodeURIComponent(next)}`
-      : LOGIN_PATH;
+      ? `${loginPath}?next=${encodeURIComponent(next)}`
+      : loginPath;
 
   window.location.assign(target);
 }

@@ -5,8 +5,10 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.storage import signed_document_url
+from app.core.validation import blank_to_none, reject_explicit_null
 from app.db.enums import ShopDocumentType, ShopStatus
 from app.modules.users.schemas import TokenPair, UserPublic
 
@@ -73,6 +75,12 @@ class ShopDocumentPublic(BaseModel):
     file_url: str
     created_at: datetime
 
+    @field_validator("file_url")
+    @classmethod
+    def _signed(cls, value: str) -> str:
+        # Documents are private: hand out an expiring link, never the raw path.
+        return signed_document_url(value)
+
 
 class ShopRegisterResponse(BaseModel):
     """Payload placed in the standard envelope's `data` field on registration."""
@@ -95,17 +103,23 @@ class ShopDetailResponse(BaseModel):
 class ShopUpdateRequest(BaseModel):
     """Body for `PATCH /api/shops/{shop_uid}`.
 
-    Every field is optional — only what's sent is changed. Absent from the
-    body (Python ``None``, not JSON ``null``) means "leave as is"; there is
-    currently no way to clear ``email``/``phone``/``address``/``logo`` back
-    to null through this endpoint, since the two meanings of "no value" would
-    otherwise collide on an ordinary optional field.
+    Only the fields sent change. ``email``/``phone``/``address`` can be
+    cleared with ``null`` (or a blank string); ``name`` can't be emptied.
     """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str | None = Field(default=None, min_length=1, max_length=255)
     email: str | None = Field(default=None, max_length=255)
     phone: str | None = Field(default=None, max_length=32)
     address: str | None = Field(default=None, max_length=500)
+
+    _blank = field_validator("email", "phone", "address", mode="before")(blank_to_none)
+
+    @model_validator(mode="after")
+    def _name_stays_set(self) -> ShopUpdateRequest:
+        reject_explicit_null(self, "name")
+        return self
 
 
 # UserPublic.active_shop is a forward reference ("ShopPublic | None") to break

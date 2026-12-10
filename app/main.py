@@ -16,15 +16,19 @@ from pathlib import Path
 import structlog
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from starlette.middleware.base import RequestResponseEndpoint
+from starlette.types import Scope
 
 from app.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.rate_limit import enforce_rate_limit
+from app.core.response import error_response
 from app.core.spa import register_spa
+from app.core.storage import DOCUMENTS_SEGMENT, resolve_signed_document
 from app.db.session import engine
 from app.modules.admin.router import router as admin_router
 from app.modules.audit.router import router as audit_router
@@ -135,12 +139,42 @@ app.include_router(invites_router, prefix="/api/shops")
 app.include_router(invites_public_router, prefix="/api/invites")
 app.include_router(admin_router)
 
+
+class PublicMediaFiles(StaticFiles):
+    """``/media`` for public files only: shop documents are refused here (they
+    are served via signed links), and nothing is ever content-sniffed."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        if DOCUMENTS_SEGMENT in f"/{path}":
+            return Response(status_code=404)
+        response = await super().get_response(path, scope)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
 # Serves whatever app.core.storage.save_upload wrote to disk. Only relevant
 # for media_storage_driver="local" — an S3 deployment serves files from the
 # bucket directly and needs no local mount.
 if settings.media_storage_driver == "local":
     media_dir = Path(settings.media_local_upload_dir)
     media_dir.mkdir(parents=True, exist_ok=True)
-    app.mount("/media", StaticFiles(directory=media_dir), name="media")
+    app.mount("/media", PublicMediaFiles(directory=media_dir), name="media")
+
+
+@app.get("/api/files/{relative:path}", include_in_schema=False)
+async def private_file(relative: str, exp: int, sig: str) -> Response:
+    """Serves a private shop document behind a signed, expiring link."""
+    path = resolve_signed_document(relative, exp, sig)
+    if path is None:
+        return error_response(message="This link is invalid or has expired", status_code=404)
+    return FileResponse(
+        path,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, max-age=600",
+        },
+        content_disposition_type="inline",
+    )
+
 
 register_spa(app)

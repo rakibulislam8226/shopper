@@ -16,6 +16,8 @@ export interface NavItem {
   badge?: string;
   /** Hidden unless the user belongs to more than one shop. */
   requiresMultipleShops?: boolean;
+  /** Hidden unless the user owns the active shop (the backend allows owners only). */
+  ownerOnly?: boolean;
   /** Nested items shown when this row is expanded. Presence makes it a parent. */
   children?: NavItem[];
 }
@@ -74,7 +76,7 @@ export const NAV_SECTIONS: { heading: string; items: NavItem[] }[] = [
         icon: paths.building,
         requiresMultipleShops: true,
       },
-      { label: 'Audit log', path: '/dashboard/audit', icon: paths.scroll },
+      { label: 'Audit log', path: '/dashboard/audit', icon: paths.scroll, ownerOnly: true },
     ],
   },
   {
@@ -84,8 +86,18 @@ export const NAV_SECTIONS: { heading: string; items: NavItem[] }[] = [
         label: 'Settings',
         icon: paths.gear,
         children: [
-          { label: 'Shop details', path: '/dashboard/settings/profile', icon: paths.card },
-          { label: 'Documents', path: '/dashboard/settings/documents', icon: paths.file },
+          {
+            label: 'Shop details',
+            path: '/dashboard/settings/profile',
+            icon: paths.card,
+            ownerOnly: true,
+          },
+          {
+            label: 'Documents',
+            path: '/dashboard/settings/documents',
+            icon: paths.file,
+            ownerOnly: true,
+          },
           { label: 'Appearance', path: '/dashboard/settings/appearance', icon: paths.sun },
         ],
       },

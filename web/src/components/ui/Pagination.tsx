@@ -1,5 +1,6 @@
 import { type PaginationMeta } from '@api/types';
 import { Button } from '@components/ui/Button';
+import { useClampPage } from '@lib/useClampPage';
 
 export interface PaginationProps {
   meta: PaginationMeta;
@@ -16,6 +17,7 @@ export interface PaginationProps {
  * nothing to page through is noise, not a control.
  */
 export function Pagination({ meta, onPageChange }: PaginationProps) {
+  useClampPage(meta, onPageChange);
   if (meta.total_pages <= 1) return null;
 
   const firstItem = meta.total === 0 ? 0 : (meta.page - 1) * meta.limit + 1;

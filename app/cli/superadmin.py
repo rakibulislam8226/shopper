@@ -18,6 +18,7 @@ import sys
 
 from sqlalchemy import select
 
+from app.config import settings
 from app.core.security import hash_password
 from app.db.session import async_session_factory, engine
 from app.modules.users.models import User
@@ -73,6 +74,10 @@ def main() -> int:
         help="reset password/flags if the account already exists",
     )
     args = parser.parse_args()
+    if settings.app_env == "production" and (
+        args.password == DEFAULT_PASSWORD or len(args.password) < 12
+    ):
+        parser.error("in production pass --password with a strong value (12+ characters)")
 
     async def run() -> int:
         try:

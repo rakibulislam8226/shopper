@@ -1,6 +1,8 @@
 import { type ApiErrorResponse } from '@lib/apiErrors';
+import { useDebouncedValue } from '@lib/useDebouncedValue';
 import { axios } from '@plugins/axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { type MembershipRole } from './memberships';
 import { type ApiResponse, type PaginationMeta } from './types';
@@ -46,7 +48,11 @@ export function useCategories(shopUid: string | null) {
 export function useCreateCategory() {
   const queryClient = useQueryClient();
 
-  return useMutation<ApiResponse<ProductCategory>, ApiErrorResponse, { shopUid: string; name: string }>({
+  return useMutation<
+    ApiResponse<ProductCategory>,
+    ApiErrorResponse,
+    { shopUid: string; name: string }
+  >({
     mutationFn: async ({ shopUid, name }) => {
       const response = await axios.post<ApiResponse<ProductCategory>>(
         `/shops/${shopUid}/products/categories`,
@@ -84,9 +90,12 @@ export function useProducts(shopUid: string | null, query: ProductsQuery = {}) {
   return useQuery({
     queryKey: ['products', shopUid, { q, categoryUid, status, page, limit }],
     queryFn: async (): Promise<ProductsPageData | null> => {
-      const response = await axios.get<ApiResponse<ProductsListData>>(`/shops/${shopUid}/products`, {
-        params: { q: q || undefined, category_uid: categoryUid, status, page, limit },
-      });
+      const response = await axios.get<ApiResponse<ProductsListData>>(
+        `/shops/${shopUid}/products`,
+        {
+          params: { q: q || undefined, category_uid: categoryUid, status, page, limit },
+        },
+      );
       if (!response.data.data) return null;
       return {
         ...response.data.data,
@@ -118,16 +127,46 @@ export function useProduct(shopUid: string | null, productUid: string | null) {
   });
 }
 
+/** One page of picker results; the backend caps a page at 100. */
+const PICKER_LIMIT = 100;
+
+/**
+ * Data for a searchable product picker (a `Combobox` with `onQueryChange`).
+ *
+ * The typed text is searched server-side, so every product is reachable no
+ * matter how large the catalogue is. The currently selected product is always
+ * included in `products`, even when it falls outside the current results
+ * (e.g. preselected, or picked from an earlier search), so its label and
+ * details stay available.
+ */
+export function useProductPicker(
+  shopUid: string | null,
+  status: 'active' | 'all',
+  selectedUid: string | null,
+) {
+  const [search, setSearch] = useState('');
+  const q = useDebouncedValue(search.trim(), 300);
+  const results = useProducts(shopUid, { status, q, limit: PICKER_LIMIT });
+  const list = results.data?.products ?? [];
+  const missing = Boolean(selectedUid) && !list.some((product) => product.uid === selectedUid);
+  const selected = useProduct(shopUid, missing ? selectedUid : null);
+  const products = missing && selected.data ? [selected.data, ...list] : list;
+  return { products, onQueryChange: setSearch, isFetching: results.isFetching };
+}
+
 function invalidateProducts(queryClient: ReturnType<typeof useQueryClient>, shopUid: string) {
   void queryClient.invalidateQueries({ queryKey: ['products', shopUid] });
+  void queryClient.invalidateQueries({ queryKey: ['product', shopUid] });
+  // The dashboard's low-stock list and product counts read the catalogue too.
+  void queryClient.invalidateQueries({ queryKey: ['overview', shopUid] });
 }
 
 export interface ProductFormFields {
   name: string;
-  sku?: string;
+  sku?: string | null;
   unit: string;
-  description?: string;
-  min_price?: string;
+  description?: string | null;
+  min_price?: string | null;
   category_uid?: string | null;
 }
 

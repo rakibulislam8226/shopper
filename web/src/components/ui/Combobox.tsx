@@ -22,6 +22,12 @@ export interface ComboboxProps {
   /** Offers "Create '<query>'" when the typed text matches no option. */
   onCreate?: (label: string) => void;
   creating?: boolean;
+  /**
+   * Server-side search: called with the typed text (and '' when the list
+   * closes). The caller feeds the matching `options` back; they are shown
+   * as given, without filtering again here.
+   */
+  onQueryChange?: (query: string) => void;
 }
 
 /**
@@ -41,10 +47,15 @@ export function Combobox({
   error,
   onCreate,
   creating = false,
+  onQueryChange,
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    onQueryChange?.(query);
+  }, [query, onQueryChange]);
 
   const selected = options.find((option) => option.value === value);
 
@@ -73,9 +84,10 @@ export function Combobox({
   }, [open]);
 
   const normalizedQuery = query.trim().toLowerCase();
-  const filtered = normalizedQuery
-    ? options.filter((option) => option.label.toLowerCase().includes(normalizedQuery))
-    : options;
+  const filtered =
+    normalizedQuery && !onQueryChange
+      ? options.filter((option) => option.label.toLowerCase().includes(normalizedQuery))
+      : options;
   const exactMatch = options.some((option) => option.label.toLowerCase() === normalizedQuery);
   const showCreate = Boolean(onCreate) && normalizedQuery.length > 0 && !exactMatch;
 

@@ -3,9 +3,8 @@ import { BrandLogo } from '@components/layout/BrandLogo';
 import { Button } from '@components/ui/Button';
 import { ChevronDownIcon } from '@components/ui/icons';
 import { cn } from '@lib/cn';
-import { clearStoredSession } from '@lib/session';
+import { signOut } from '@lib/session';
 import { useAuthStore } from '@stores/auth';
-import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
@@ -68,11 +67,20 @@ export function Sidebar({
   const navigate = useNavigate();
   const location = useLocation();
   const name = useAuthStore((state) => state.name);
-  const queryClient = useQueryClient();
-  const hasManyShops = (useMyShops().data?.shops.length ?? 0) > 1;
+  const activeShopUid = useAuthStore((state) => state.activeShopUid);
+  const myShops = useMyShops().data?.shops ?? [];
+  const hasManyShops = myShops.length > 1;
+  // Unknown role (still loading) counts as not-owner, so owner-only rows
+  // appear once confirmed rather than flash and vanish.
+  const isOwner = myShops.find((shop) => shop.uid === activeShopUid)?.role === 'owner';
+  const visible = (item: NavItem) =>
+    (!item.requiresMultipleShops || hasManyShops) && (!item.ownerOnly || isOwner);
   const sections = NAV_SECTIONS.map((section) => ({
     ...section,
-    items: section.items.filter((item) => !item.requiresMultipleShops || hasManyShops),
+    items: section.items
+      .filter(visible)
+      .map((item) => (item.children ? { ...item, children: item.children.filter(visible) } : item))
+      .filter((item) => !item.children || item.children.length > 0),
   })).filter((section) => section.items.length > 0);
 
   const [openLabels, setOpenLabels] = useState<Set<string>>(
@@ -94,10 +102,9 @@ export function Sidebar({
 
   const handleSignOut = () => {
     onNavigate?.();
-    clearStoredSession();
-    // Cached data (shop list included) belongs to this user; the next one
-    // to sign in on this tab must not see it.
-    queryClient.clear();
+    // Revokes the refresh token, wipes the stored session and every cached
+    // query: the next user to sign in on this tab must not see this one's data.
+    signOut();
     void navigate('/', { replace: true });
   };
 

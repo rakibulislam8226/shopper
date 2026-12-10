@@ -15,7 +15,12 @@ export function OrganizationGate({ children }: { children: ReactNode }) {
   const activeShopUid = useAuthStore((state) => state.activeShopUid);
   const { data: shop, isLoading } = useShopStatus(activeShopUid);
 
-  if (!activeShopUid || isLoading) return children;
+  if (!activeShopUid) return children;
+  // Hold the screen until the status is known: a non-active shop's data
+  // calls are refused, so rendering early would only flash errors.
+  if (isLoading) {
+    return <p className="py-16 text-center text-sm text-text-muted">Loading…</p>;
+  }
   if (shop && shop.status !== 'active') {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-edge-strong bg-card px-6 py-16 text-center">
@@ -26,8 +31,7 @@ export function OrganizationGate({ children }: { children: ReactNode }) {
           {STATUS_MESSAGE[shop.status] ?? 'This organization is not active.'}
         </h2>
         <p className="max-w-sm text-sm leading-relaxed text-text-muted">
-          {shop.rejection_reason ||
-            'Contact your administrator to get access to these features.'}
+          {shop.rejection_reason || 'Contact your administrator to get access to these features.'}
         </p>
       </div>
     );

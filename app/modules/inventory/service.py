@@ -32,6 +32,7 @@ from app.modules.inventory.repository import (
     lock_open_batches_fifo,
     lock_product,
     lock_product_by_id,
+    net_adjustment,
 )
 from app.modules.inventory.repository import list_batches as list_batches_repo
 from app.modules.inventory.repository import list_movements as list_movements_repo
@@ -46,13 +47,12 @@ from app.modules.inventory.schemas import (
     StockOutRequest,
     StockOutResponse,
 )
+from app.modules.memberships.access import require_shop_member
 from app.modules.memberships.models import ShopMembership
-from app.modules.memberships.repository import get_active_membership
 from app.modules.memberships.service import require_shop_manager
 from app.modules.products.models import Product
 from app.modules.products.repository import get_product_by_uid
 from app.modules.shops.models import Shop
-from app.modules.shops.repository import get_shop_by_uid
 from app.modules.users.models import User
 
 logger = get_logger(__name__)
@@ -63,9 +63,9 @@ _BATCH_NOT_FOUND = "Batch not found"
 _PRODUCT_INACTIVE = "This product is inactive. Activate it before adding stock."
 _INSUFFICIENT_STOCK = "Not enough stock: only {available} {unit} available"
 _ADJUST_BELOW_ZERO = "This batch only has {remaining} left — can't remove {requested}"
-_ADJUST_ABOVE_RECEIVED = (
-    "A batch can't hold more than it was received with ({quantity}). "
-    "Record extra stock as a new stock-in instead."
+_ADJUST_ABOVE_REMOVED = (
+    "Only {removed} can be added back to this batch (stock removed by earlier "
+    "adjustments). Record new stock as a stock-in instead."
 )
 _AMOUNT_TOO_LARGE = "This amount is too large"
 
@@ -104,13 +104,7 @@ def allocate_fifo(
 async def _require_member(
     db: AsyncSession, *, shop_uid: UUID, user_id: int
 ) -> tuple[Shop, ShopMembership]:
-    shop = await get_shop_by_uid(db, shop_uid)
-    if shop is None:
-        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
-    membership = await get_active_membership(db, user_id=user_id, shop_id=shop.id)
-    if membership is None:
-        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
-    return shop, membership
+    return await require_shop_member(db, shop_uid=shop_uid, user_id=user_id)
 
 
 def _product_ref(product: Product) -> InventoryProductRef:
@@ -355,12 +349,18 @@ async def adjust_batch(
             status_code=status.HTTP_409_CONFLICT,
             field="quantity_change",
         )
-    if new_remaining > batch.quantity:
-        raise AppError(
-            _ADJUST_ABOVE_RECEIVED.format(quantity=batch.quantity),
-            status_code=status.HTTP_409_CONFLICT,
-            field="quantity_change",
-        )
+    if change > 0:
+        # Adding back is only undoing an earlier manual removal (miscount,
+        # stock-out). Sold or supplier-returned units can't be re-added —
+        # that would invent stock, and later returns could push the batch
+        # past what it was received with.
+        removed = -min(await net_adjustment(db, batch_id=batch.id), Decimal("0"))
+        if change > removed or new_remaining > batch.quantity:
+            raise AppError(
+                _ADJUST_ABOVE_REMOVED.format(removed=removed),
+                status_code=status.HTTP_409_CONFLICT,
+                field="quantity_change",
+            )
 
     batch.remaining_quantity = new_remaining
     product.stock_quantity = product.stock_quantity + change

@@ -8,6 +8,7 @@ from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.db.search import escape_like
 from app.modules.users.models import User
 
 # active_shop is read on every login/refresh response (UserPublic.active_shop),
@@ -41,8 +42,13 @@ async def list_users(
     """
     conditions: list[ColumnElement[bool]] = [User.deleted_at.is_(None)]
     if q:
-        pattern = f"%{q}%"
-        conditions.append(or_(User.name.ilike(pattern), User.phone.ilike(pattern)))
+        pattern = f"%{escape_like(q)}%"
+        conditions.append(
+            or_(
+                User.name.ilike(pattern, escape="\\"),
+                User.phone.ilike(pattern, escape="\\"),
+            )
+        )
 
     base_query = select(User).where(*conditions)
     total = await db.scalar(select(func.count()).select_from(base_query.subquery()))

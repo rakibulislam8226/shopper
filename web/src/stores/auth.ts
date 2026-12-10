@@ -1,4 +1,5 @@
 import { type TokenPair } from '@api/auth';
+import { tokenSubject } from '@lib/jwt';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -104,4 +105,29 @@ export const useAuthStore = create<AuthState>()(
 /** True when a usable session exists. Read this rather than testing fields ad hoc. */
 export function useIsAuthenticated(): boolean {
   return useAuthStore((state) => state.accessToken !== null && state.name !== null);
+}
+
+/**
+ * Keep every tab on the same session.
+ *
+ * Another tab may rotate the tokens, switch shop, sign out or sign in as
+ * someone else. Rotation and shop switches are simply re-read; a different
+ * user (or a sign-out) reloads the page so no screen or cache from the old
+ * session survives.
+ */
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY && event.key !== null) return;
+    const before = useAuthStore.getState();
+    const beforeUser = tokenSubject(before.refreshToken);
+    void Promise.resolve(useAuthStore.persist.rehydrate()).then(() => {
+      if (event.newValue === null || event.key === null) {
+        if (beforeUser !== null) window.location.reload();
+        return;
+      }
+      if (tokenSubject(useAuthStore.getState().refreshToken) !== beforeUser) {
+        window.location.reload();
+      }
+    });
+  });
 }

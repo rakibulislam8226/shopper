@@ -84,7 +84,7 @@ export function Button({
     <button
       {...props}
       type={type}
-      disabled={disabled ?? isLoading}
+      disabled={disabled || isLoading}
       aria-busy={isLoading || undefined}
       className={buttonClasses({ variant, size, fullWidth, className })}
     >

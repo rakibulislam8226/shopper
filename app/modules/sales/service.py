@@ -16,7 +16,7 @@ Returns (refunds) are owner/manager-only.
 from __future__ import annotations
 
 from datetime import datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 from uuid import UUID
 
 from fastapi import status
@@ -34,8 +34,8 @@ from app.modules.inventory.repository import (
     lock_product_by_id,
 )
 from app.modules.inventory.service import allocate_fifo, record_movement
+from app.modules.memberships.access import require_shop_member
 from app.modules.memberships.models import ShopMembership
-from app.modules.memberships.repository import get_active_membership
 from app.modules.memberships.service import require_shop_manager
 from app.modules.products.models import Product
 from app.modules.products.repository import get_product_by_uid
@@ -59,7 +59,6 @@ from app.modules.sales.schemas import (
     SalesSummary,
 )
 from app.modules.shops.models import Shop
-from app.modules.shops.repository import get_shop_by_uid
 from app.modules.users.models import User
 
 logger = get_logger(__name__)
@@ -96,13 +95,7 @@ def price_floor(
 async def _require_member(
     db: AsyncSession, *, shop_uid: UUID, user_id: int
 ) -> tuple[Shop, ShopMembership]:
-    shop = await get_shop_by_uid(db, shop_uid)
-    if shop is None:
-        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
-    membership = await get_active_membership(db, user_id=user_id, shop_id=shop.id)
-    if membership is None:
-        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
-    return shop, membership
+    return await require_shop_member(db, shop_uid=shop_uid, user_id=user_id)
 
 
 def _sale_public(row: SaleRow) -> SalePublic:
@@ -163,8 +156,19 @@ async def checkout(
 
         by_id = {b.id: b for b in batches}
         allocations = allocate_fifo([(b.id, b.remaining_quantity) for b in batches], item.quantity)
+        # Round the line once; batch rows share it, the last taking the
+        # remainder — so the customer's total never depends on how the line
+        # happened to split across batches.
+        line_total = money(item.unit_price * item.quantity)
+        if line_total >= _NUMERIC_LIMIT:
+            raise AppError(
+                _AMOUNT_TOO_LARGE,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                field="items",
+            )
+        allocated = Decimal("0")
 
-        for batch_id, take in allocations:
+        for index, (batch_id, take) in enumerate(allocations):
             batch = by_id[batch_id]
             floor = price_floor(batch.min_price, product.min_price)
             if floor is not None and item.unit_price < floor:
@@ -174,13 +178,14 @@ async def checkout(
                     field="items",
                 )
 
-            total = money(item.unit_price * take)
-            if total >= _NUMERIC_LIMIT:
-                raise AppError(
-                    _AMOUNT_TOO_LARGE,
-                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                    field="items",
-                )
+            is_last = index == len(allocations) - 1
+            # Earlier rows round down, so the remainder for the last is never negative.
+            total = (
+                line_total - allocated
+                if is_last
+                else (item.unit_price * take).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+            )
+            allocated += total
 
             sale = SaleTransaction(
                 shop_id=shop.id,

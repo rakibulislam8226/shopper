@@ -1,5 +1,5 @@
 import { Button, ButtonLink } from '@components/ui/Button';
-import { clearStoredSession } from '@lib/session';
+import { signOut } from '@lib/session';
 import { useAuthStore } from '@stores/auth';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -20,8 +20,7 @@ export function UserMenu() {
 
   const handleSignOut = () => {
     setOpen(false);
-    // Drops the tokens from memory and removes the localStorage entry.
-    clearStoredSession();
+    signOut();
     void navigate('/', { replace: true });
   };
 

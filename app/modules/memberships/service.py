@@ -16,9 +16,9 @@ from app.core.logging import get_logger
 from app.core.security import hash_password
 from app.db.enums import MembershipRole, MembershipStatus
 from app.modules.audit.service import record_audit
+from app.modules.memberships.access import require_shop_member
 from app.modules.memberships.models import ShopMembership
 from app.modules.memberships.repository import (
-    get_active_membership,
     get_membership,
     get_total_sales_by_user,
     list_shop_members,
@@ -31,7 +31,6 @@ from app.modules.memberships.schemas import (
     UpdateMemberRoleRequest,
 )
 from app.modules.shops.models import Shop
-from app.modules.shops.repository import get_shop_by_uid
 from app.modules.users.models import User
 from app.modules.users.repository import get_user_by_phone, get_user_by_uid
 
@@ -50,20 +49,8 @@ _CANNOT_TARGET_SELF = "You can't change your own role or remove yourself"
 async def _require_membership(
     db: AsyncSession, *, shop_uid: UUID, user_id: int
 ) -> tuple[Shop, ShopMembership]:
-    """Return the shop and the caller's ACTIVE membership on it.
-
-    404 either way — the caller has no reason to know a shop uid resolves to
-    anything if they aren't already one of its members.
-    """
-    shop = await get_shop_by_uid(db, shop_uid)
-    if shop is None:
-        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
-
-    membership = await get_active_membership(db, user_id=user_id, shop_id=shop.id)
-    if membership is None:
-        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
-
-    return shop, membership
+    """Return the shop and the caller's ACTIVE membership on an ACTIVE shop."""
+    return await require_shop_member(db, shop_uid=shop_uid, user_id=user_id)
 
 
 async def require_shop_manager(
@@ -348,9 +335,7 @@ async def list_members(
 
     response = MembersListResponse(
         members=[
-            member_public(
-                user, membership, total_sales=sales_by_user.get(user.id, Decimal("0.00"))
-            )
+            member_public(user, membership, total_sales=sales_by_user.get(user.id, Decimal("0.00")))
             for membership, user in rows
         ],
         viewer_role=viewer_membership.role,

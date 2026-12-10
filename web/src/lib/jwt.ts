@@ -14,6 +14,7 @@
 
 interface JwtClaims {
   exp?: number;
+  sub?: string;
 }
 
 /** Decode the payload segment. Returns null for anything that isn't a readable JWT. */
@@ -40,4 +41,10 @@ export function isExpired(token: string, skewSeconds = 30): boolean {
   const claims = decodeClaims(token);
   if (typeof claims?.exp !== 'number') return true;
   return Date.now() >= (claims.exp - skewSeconds) * 1000;
+}
+
+/** The token's subject (the user's public id), or null when unreadable. */
+export function tokenSubject(token: string | null): string | null {
+  if (!token) return null;
+  return decodeClaims(token)?.sub ?? null;
 }

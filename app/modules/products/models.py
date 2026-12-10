@@ -51,9 +51,7 @@ class ProductCategory(BaseModel):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
 
     shop: Mapped[Shop] = relationship(back_populates="product_categories")
-    products: Mapped[list[Product]] = relationship(
-        back_populates="category", passive_deletes="all"
-    )
+    products: Mapped[list[Product]] = relationship(back_populates="category", passive_deletes="all")
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<ProductCategory id={self.id} name={self.name!r}>"

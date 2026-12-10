@@ -78,11 +78,9 @@ export function useRegisterShop() {
       if (payload.tinCertificate) form.append('tin_certificate', payload.tinCertificate);
       if (payload.otherDocument) form.append('other_document', payload.otherDocument);
 
-      const response = await axios.post<ApiResponse<RegisterShopData>>(
-        '/shops/register',
-        form,
-        { toast: { error: 'Unable to register shop' } },
-      );
+      const response = await axios.post<ApiResponse<RegisterShopData>>('/shops/register', form, {
+        toast: { error: 'Unable to register shop' },
+      });
       return response.data;
     },
   });
@@ -154,9 +152,9 @@ export function useShopDetail(shopUid: string | null | undefined) {
 export interface UpdateShopPayload {
   shopUid: string;
   name?: string;
-  email?: string;
-  phone?: string;
-  address?: string;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
 }
 
 /** PATCH /api/shops/{shop_uid} — updates only the fields provided. Owner-only. */

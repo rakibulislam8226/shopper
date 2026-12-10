@@ -1,4 +1,5 @@
 import { Button } from '@components/ui/Button';
+import { useAuthStore } from '@stores/auth';
 import { useUiStore } from '@stores/ui';
 import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
@@ -24,6 +25,7 @@ export function DashboardLayout() {
   // leaves the drawer hanging open.
   const [drawerOpen, setDrawerOpen] = useState(false);
   const collapsed = useUiStore((state) => state.sidebarCollapsed);
+  const activeShopUid = useAuthStore((state) => state.activeShopUid);
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
 
   return (
@@ -104,7 +106,9 @@ export function DashboardLayout() {
 
         <main className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <OrganizationGate>
-            <Outlet />
+            {/* Keyed by shop: a switch remounts the page, so no filter, page
+                number or open dialog from the previous shop carries over. */}
+            <Outlet key={activeShopUid ?? 'none'} />
           </OrganizationGate>
         </main>
       </div>

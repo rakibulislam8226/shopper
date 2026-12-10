@@ -8,6 +8,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.enums import MembershipRole, MembershipStatus, ShopDocumentType, ShopStatus
+from app.db.search import escape_like
 from app.modules.memberships.models import ShopMembership
 from app.modules.shops.models import Shop, ShopDocument
 from app.modules.users.models import User
@@ -102,13 +103,13 @@ async def list_shops_for_review(
     if status_filter is not None:
         base_query = base_query.where(Shop.status == status_filter)
     if q:
-        pattern = f"%{q}%"
+        pattern = f"%{escape_like(q)}%"
         base_query = base_query.where(
             or_(
-                Shop.name.ilike(pattern),
-                Shop.slug.ilike(pattern),
-                User.name.ilike(pattern),
-                User.phone.ilike(pattern),
+                Shop.name.ilike(pattern, escape="\\"),
+                Shop.slug.ilike(pattern, escape="\\"),
+                User.name.ilike(pattern, escape="\\"),
+                User.phone.ilike(pattern, escape="\\"),
             )
         )
 

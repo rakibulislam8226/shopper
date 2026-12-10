@@ -315,12 +315,13 @@ function ProductForm({
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    // Empty optional fields go as null, so editing can clear a saved value.
     const fields: ProductFormFields = {
       name,
-      sku: sku || undefined,
+      sku: sku.trim() || null,
       unit,
-      description: description || undefined,
-      min_price: minPrice || undefined,
+      description: description.trim() || null,
+      min_price: minPrice || null,
       category_uid: categoryUid === NO_CATEGORY ? null : categoryUid,
     };
 
@@ -345,7 +346,10 @@ function ProductForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
-          <FieldLabel required hint="The product's display name, shown throughout the dashboard and on receipts.">
+          <FieldLabel
+            required
+            hint="The product's display name, shown throughout the dashboard and on receipts."
+          >
             Name
           </FieldLabel>
           <input
@@ -374,7 +378,10 @@ function ProductForm({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
-          <FieldLabel required hint="How this product is counted or measured when sold, e.g. pcs, kg, bottle.">
+          <FieldLabel
+            required
+            hint="How this product is counted or measured when sold, e.g. pcs, kg, bottle."
+          >
             Unit
           </FieldLabel>
           <input
@@ -429,7 +436,9 @@ function ProductForm({
       </label>
 
       <label className="flex flex-col gap-1.5">
-        <FieldLabel hint="A photo shown in the product list and on the point-of-sale screen.">Image</FieldLabel>
+        <FieldLabel hint="A photo shown in the product list and on the point-of-sale screen.">
+          Image
+        </FieldLabel>
         <div className="flex items-center gap-3">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-elevated text-text-muted">
             {product?.image ? (
@@ -438,7 +447,12 @@ function ProductForm({
               <ImageIcon className="h-5 w-5" />
             )}
           </span>
-          <input ref={fileInputRef} type="file" accept="image/*" className="text-sm text-text-muted" />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="text-sm text-text-muted"
+          />
         </div>
       </label>
 
@@ -454,4 +468,3 @@ function ProductForm({
     </form>
   );
 }
-

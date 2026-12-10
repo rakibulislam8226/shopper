@@ -8,7 +8,7 @@ import {
   useStockIn,
   useStockOut,
 } from '@api/inventory';
-import { useProducts } from '@api/products';
+import { useProductPicker } from '@api/products';
 import { usePurchaseReturns, useReturnToSupplier } from '@api/purchases';
 import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
@@ -24,12 +24,11 @@ import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { toFieldErrors } from '@lib/apiErrors';
 import { cn } from '@lib/cn';
 import { formatCurrency, formatDate, formatDateTime, todayIsoDate } from '@lib/format';
+import { useClampPage } from '@lib/useClampPage';
 import { useAuthStore } from '@stores/auth';
 import { type FormEvent, useState } from 'react';
 
 const PAGE_SIZE = 10;
-/** Product pickers load one page of the catalogue; the backend caps a page at 100. */
-const PICKER_LIMIT = 100;
 const ALL = 'all';
 
 const BATCH_STATUS_OPTIONS: SelectOption<BatchStatusFilter>[] = [
@@ -83,13 +82,17 @@ export function InventoryPage() {
   );
 }
 
-function useProductOptions(shopUid: string, status: 'active' | 'all') {
-  const products = useProducts(shopUid, { status, limit: PICKER_LIMIT });
-  const options = (products.data?.products ?? []).map((product) => ({
+function useProductOptions(shopUid: string, status: 'active' | 'all', selectedUid: string) {
+  const picker = useProductPicker(
+    shopUid,
+    status,
+    selectedUid && selectedUid !== ALL ? selectedUid : null,
+  );
+  const options = picker.products.map((product) => ({
     value: product.uid,
     label: product.sku ? `${product.name} (${product.sku})` : product.name,
   }));
-  return { options, products: products.data?.products ?? [] };
+  return { options, products: picker.products, onQueryChange: picker.onQueryChange };
 }
 
 function InventorySection({ shopUid }: { shopUid: string }) {
@@ -100,7 +103,11 @@ function InventorySection({ shopUid }: { shopUid: string }) {
   const [adjusting, setAdjusting] = useState<InventoryBatch | null>(null);
   const [returning, setReturning] = useState<InventoryBatch | null>(null);
 
-  const { options: productOptions } = useProductOptions(shopUid, 'all');
+  const { options: productOptions, onQueryChange } = useProductOptions(
+    shopUid,
+    'all',
+    productFilter,
+  );
   // The batches query is cheap and always carries viewer_role, so it decides
   // whether the write controls render even while the movements tab is open.
   const roleProbe = useInventoryBatches(shopUid, { limit: 1 });
@@ -137,6 +144,7 @@ function InventorySection({ shopUid }: { shopUid: string }) {
           <Combobox
             value={productFilter}
             onChange={setProductFilter}
+            onQueryChange={onQueryChange}
             options={[{ value: ALL, label: 'All products' }, ...productOptions]}
             placeholder="Filter by product…"
           />
@@ -243,6 +251,7 @@ function BatchesPanel({
     page,
     limit: PAGE_SIZE,
   });
+  useClampPage(data?.meta, setPage);
   const showCost = canManage;
 
   return (
@@ -458,11 +467,11 @@ function StockInForm({
   initialProductUid?: string;
   onDone: () => void;
 }) {
-  const { options } = useProductOptions(shopUid, 'active');
   const stockIn = useStockIn();
   const fieldErrors = toFieldErrors(stockIn.error);
 
   const [productUid, setProductUid] = useState(initialProductUid ?? '');
+  const { options, onQueryChange } = useProductOptions(shopUid, 'active', productUid);
   const [quantity, setQuantity] = useState('');
   const [unitCost, setUnitCost] = useState('');
   const [carryCost, setCarryCost] = useState('');
@@ -497,6 +506,7 @@ function StockInForm({
         hint="Only active products can receive stock."
         value={productUid}
         onChange={setProductUid}
+        onQueryChange={onQueryChange}
         options={options}
         placeholder="Search for a product…"
         error={fieldErrors.product_uid}
@@ -584,11 +594,11 @@ function StockOutForm({
   initialProductUid?: string;
   onDone: () => void;
 }) {
-  const { options, products } = useProductOptions(shopUid, 'all');
   const stockOut = useStockOut();
   const fieldErrors = toFieldErrors(stockOut.error);
 
   const [productUid, setProductUid] = useState(initialProductUid ?? '');
+  const { options, products, onQueryChange } = useProductOptions(shopUid, 'all', productUid);
   const [quantity, setQuantity] = useState('');
   const [note, setNote] = useState('');
 
@@ -612,6 +622,7 @@ function StockOutForm({
         required
         value={productUid}
         onChange={setProductUid}
+        onQueryChange={onQueryChange}
         options={options}
         placeholder="Search for a product…"
         error={fieldErrors.product_uid}

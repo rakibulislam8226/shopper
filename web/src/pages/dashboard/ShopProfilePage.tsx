@@ -70,9 +70,10 @@ function ShopProfileForm({ shopUid }: { shopUid: string }) {
     updateShop.mutate({
       shopUid,
       name,
-      email: email || undefined,
-      phone: phone || undefined,
-      address: address || undefined,
+      // Empty fields go as null, so a saved value can be cleared.
+      email: email.trim() || null,
+      phone: phone.trim() || null,
+      address: address.trim() || null,
     });
   };
 

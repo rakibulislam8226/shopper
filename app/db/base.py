@@ -44,9 +44,7 @@ class BaseModel(Base):
 
     # sort_order pulls these columns ahead of/behind the subclass's own
     # columns; without it mixin columns are appended in declaration order.
-    id: Mapped[int] = mapped_column(
-        primary_key=True, autoincrement=True, sort_order=-100
-    )
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, sort_order=-100)
     uid: Mapped[uuid.UUID] = mapped_column(
         unique=True, index=True, default=uuid.uuid4, sort_order=-99
     )
@@ -56,6 +54,4 @@ class BaseModel(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(
         server_default=func.now(), onupdate=func.now(), nullable=False, sort_order=101
     )
-    deleted_at: Mapped[dt.datetime | None] = mapped_column(
-        nullable=True, sort_order=102
-    )
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(nullable=True, sort_order=102)

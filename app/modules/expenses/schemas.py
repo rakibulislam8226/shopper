@@ -6,13 +6,15 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.core.validation import blank_to_none, is_future_date, reject_explicit_null
 
 _MAX_MONEY = Decimal("99999999.99")
 
 
 def _not_in_future(value: date | None) -> date | None:
-    if value is not None and value > date.today():
+    if value is not None and is_future_date(value):
         raise ValueError("Expense date can't be in the future")
     return value
 
@@ -25,6 +27,8 @@ class ExpenseCategoryPublic(BaseModel):
 
 
 class CreateExpenseCategoryRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: str = Field(min_length=1, max_length=255)
 
 
@@ -70,6 +74,12 @@ class UpdateExpenseRequest(BaseModel):
     staff_uid: UUID | None = None
 
     _check_date = field_validator("expense_date")(_not_in_future)
+    _blank = field_validator("description", mode="before")(blank_to_none)
+
+    @model_validator(mode="after")
+    def _required_stay_set(self) -> UpdateExpenseRequest:
+        reject_explicit_null(self, "category_uid", "amount", "expense_date")
+        return self
 
 
 class CategoryTotal(BaseModel):

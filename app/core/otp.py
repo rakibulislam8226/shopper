@@ -26,6 +26,10 @@ from app.redis.client import redis_client
 logger = get_logger(__name__)
 
 _OTP_KEY = "otp:{purpose}:{phone}"
+_SEND_COUNT_KEY = "otp_sends:{purpose}:{phone}"
+# Per phone, on top of the per-IP route limit: caps SMS cost/bombing and the
+# number of fresh codes an attacker rotating IPs can guess against.
+MAX_SENDS_PER_HOUR = 5
 
 
 def _otp_key(purpose: str, phone: str) -> str:
@@ -34,6 +38,15 @@ def _otp_key(purpose: str, phone: str) -> str:
 
 def _generate_code() -> str:
     return "".join(secrets.choice("0123456789") for _ in range(settings.otp_length))
+
+
+async def can_send_otp(phone: str, purpose: str) -> bool:
+    """Count a send for this phone; False once the hourly cap is reached."""
+    key = _SEND_COUNT_KEY.format(purpose=purpose, phone=phone)
+    count = await redis_client.incr(key)
+    if count == 1:
+        await redis_client.expire(key, 3600)
+    return int(count) <= MAX_SENDS_PER_HOUR
 
 
 async def send_otp(phone: str, purpose: str) -> None:
@@ -51,7 +64,12 @@ async def send_otp(phone: str, purpose: str) -> None:
     else:
         # TODO: wire a real SMS provider here. Logging the code is a stand-in
         # so the flow stays testable end-to-end until that's in place.
-        logger.warning("otp_issued_no_sms_provider", phone=phone, purpose=purpose, code=code)
+        # The code is only ever logged outside production, where a log line
+        # is not a way to take over someone's account.
+        if settings.app_env == "production":
+            logger.error("otp_issued_no_sms_provider", phone=phone, purpose=purpose)
+        else:
+            logger.warning("otp_issued_no_sms_provider", phone=phone, purpose=purpose, code=code)
 
 
 async def verify_otp(phone: str, purpose: str, code: str) -> bool:

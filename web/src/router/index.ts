@@ -1,3 +1,5 @@
+import { RouteError } from '@components/layout/RouteError';
+import { createElement } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 
 import { createAdminRoutes } from './admin/router';
@@ -40,7 +42,13 @@ export const ROUTES = {
 export type RoutePaths = typeof ROUTES;
 
 export const router = createBrowserRouter([
-  ...createPublicRoutes(ROUTES),
-  ...createDashboardRoutes(ROUTES),
-  ...createAdminRoutes(ROUTES),
+  {
+    // Pathless root: catches any render or loader error below it.
+    errorElement: createElement(RouteError),
+    children: [
+      ...createPublicRoutes(ROUTES),
+      ...createDashboardRoutes(ROUTES),
+      ...createAdminRoutes(ROUTES),
+    ],
+  },
 ]);

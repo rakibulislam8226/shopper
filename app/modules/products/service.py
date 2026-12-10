@@ -16,14 +16,16 @@ from app.core.exceptions import AppError
 from app.core.logging import get_logger
 from app.core.storage import save_upload
 from app.modules.audit.service import changed_fields, record_audit
+from app.modules.memberships.access import require_shop_member
 from app.modules.memberships.models import ShopMembership
-from app.modules.memberships.repository import get_active_membership
 from app.modules.memberships.service import require_shop_manager
 from app.modules.products.models import Product, ProductCategory
 from app.modules.products.repository import (
     get_category_by_name,
+    get_product_by_name,
     get_product_by_sku,
     get_product_by_uid,
+    lock_product_names,
 )
 from app.modules.products.repository import get_category_by_uid as _get_category_by_uid
 from app.modules.products.repository import list_categories as list_categories_repo
@@ -38,7 +40,6 @@ from app.modules.products.schemas import (
     UpdateProductRequest,
 )
 from app.modules.shops.models import Shop
-from app.modules.shops.repository import get_shop_by_uid
 
 logger = get_logger(__name__)
 
@@ -47,6 +48,7 @@ _PRODUCT_NOT_FOUND = "Product not found"
 _CATEGORY_NOT_FOUND = "Category not found"
 _CATEGORY_EXISTS = "A category with this name already exists"
 _SKU_EXISTS = "A product with this SKU already exists"
+_NAME_EXISTS = "A product with this name already exists"
 
 
 def _audit_state(product: Product, category: ProductCategory | None) -> dict[str, object]:
@@ -64,15 +66,7 @@ def _audit_state(product: Product, category: ProductCategory | None) -> dict[str
 async def _require_member(
     db: AsyncSession, *, shop_uid: UUID, user_id: int
 ) -> tuple[Shop, ShopMembership]:
-    shop = await get_shop_by_uid(db, shop_uid)
-    if shop is None:
-        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
-
-    membership = await get_active_membership(db, user_id=user_id, shop_id=shop.id)
-    if membership is None:
-        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
-
-    return shop, membership
+    return await require_shop_member(db, shop_uid=shop_uid, user_id=user_id)
 
 
 async def _get_product_or_404(
@@ -202,6 +196,9 @@ async def create_product(
 ) -> ProductPublic:
     shop, _membership = await require_shop_manager(db, shop_uid=shop_uid, user_id=user_id)
 
+    await lock_product_names(db, shop_id=shop.id)
+    if await get_product_by_name(db, shop_id=shop.id, name=payload.name):
+        raise AppError(_NAME_EXISTS, status_code=status.HTTP_409_CONFLICT, field="name")
     if payload.sku and await get_product_by_sku(db, shop_id=shop.id, sku=payload.sku):
         raise AppError(_SKU_EXISTS, status_code=status.HTTP_409_CONFLICT, field="sku")
 
@@ -247,6 +244,12 @@ async def update_product(
     before = _audit_state(product, category)
 
     updates = payload.model_dump(exclude_unset=True, exclude={"category_uid"})
+    new_name: str | None = updates.get("name")
+    name_changed = new_name is not None and new_name.lower() != product.name.lower()
+    if name_changed:
+        await lock_product_names(db, shop_id=shop.id)
+    if name_changed and await get_product_by_name(db, shop_id=shop.id, name=new_name or ""):
+        raise AppError(_NAME_EXISTS, status_code=status.HTTP_409_CONFLICT, field="name")
     sku_changed = updates.get("sku") and updates["sku"] != product.sku
     if sku_changed and await get_product_by_sku(db, shop_id=shop.id, sku=updates["sku"]):
         raise AppError(_SKU_EXISTS, status_code=status.HTTP_409_CONFLICT, field="sku")
@@ -319,7 +322,9 @@ async def upload_product_image(
     shop, _membership = await require_shop_manager(db, shop_uid=shop_uid, user_id=user_id)
     product, category = await _get_product_or_404(db, shop_id=shop.id, product_uid=product_uid)
 
-    product.image = await save_upload(file, subdir=f"shops/{shop.uid}/products/{product.uid}")
+    product.image = await save_upload(
+        file, subdir=f"shops/{shop.uid}/products/{product.uid}", kind="image"
+    )
     record_audit(
         db,
         shop_id=shop.id,

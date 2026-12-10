@@ -3,7 +3,8 @@ import { type SignupDetails } from '@components/auth/SignUpForm';
 import { SplitAuthCard } from '@components/auth/SplitAuthCard';
 import { Button } from '@components/ui/Button';
 import { ArrowLeftIcon, CheckIcon, FileIcon, ShieldIcon } from '@components/ui/icons';
-import { useAuthStore, useIsAuthenticated } from '@stores/auth';
+import { startSession } from '@lib/session';
+import { useIsAuthenticated } from '@stores/auth';
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
@@ -55,7 +56,6 @@ export function SignupDocumentsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const isAuthenticated = useIsAuthenticated();
-  const setSession = useAuthStore((state) => state.setSession);
   const details = location.state as SignupDetails | null;
 
   const registerShop = useRegisterShop();
@@ -86,7 +86,7 @@ export function SignupDocumentsPage() {
       onSuccess: (response) => {
         const data = response.data;
         if (!data) return;
-        setSession(data.user.name, data.tokens, data.shop.uid, data.user.is_superuser);
+        startSession(data.user.name, data.tokens, data.shop.uid, data.user.is_superuser);
         void navigate('/dashboard', { replace: true });
       },
     });

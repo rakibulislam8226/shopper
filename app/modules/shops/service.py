@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import secrets
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -12,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import AppError
 from app.core.logging import get_logger
 from app.core.security import hash_password, verify_password
-from app.core.storage import save_upload
+from app.core.storage import delete_uploads, save_upload
 from app.db.enums import MembershipRole, ShopDocumentType
 from app.modules.audit.service import changed_fields, record_audit
 from app.modules.memberships.models import ShopMembership
@@ -67,13 +68,16 @@ async def require_shop_owner(db: AsyncSession, *, shop_uid: UUID, user_id: int) 
 
 
 async def _unique_slug(db: AsyncSession, name: str) -> str:
-    """Slugify ``name`` and disambiguate with a numeric suffix if taken."""
-    base = _SLUG_INVALID_CHARS.sub("-", name.lower()).strip("-") or "shop"
-    slug = base
-    suffix = 1
+    """Slugify ``name``; on a clash add a short random suffix.
+
+    Random, not -2/-3/…: non-Latin names (e.g. Bangla) all slugify to the
+    same fallback, and counting up would cost one query per existing shop.
+    The base is trimmed so base + suffix always fits the 255-char column.
+    """
+    base = (_SLUG_INVALID_CHARS.sub("-", name.lower()).strip("-") or "shop")[:240].strip("-")
+    slug = base or "shop"
     while await slug_exists(db, slug):
-        suffix += 1
-        slug = f"{base}-{suffix}"
+        slug = f"{base}-{secrets.token_hex(3)}"
     return slug
 
 
@@ -157,57 +161,57 @@ async def register_shop(
         db.add(user)
         await db.flush()  # assign user.id for the FKs below
 
-    slug = await _unique_slug(db, payload.shop_name)
-    shop = Shop(
-        name=payload.shop_name,
-        slug=slug,
-        email=payload.shop_email,
-        phone=payload.shop_phone,
-        address=payload.shop_address,
-        created_by_user_id=user.id,
-    )
-    db.add(shop)
-    await db.flush()  # assign shop.id for the membership + document FKs
-
-    if shop_logo is not None and shop_logo.filename and shop_logo.size:
-        shop.logo = await save_upload(shop_logo, subdir=f"shops/{shop.uid}/logo")
-
-    membership = ShopMembership(
-        user_id=user.id,
-        shop_id=shop.id,
-        role=MembershipRole.OWNER,
-        invited_by_user_id=user.id,
-    )
-    db.add(membership)
-
-    documents: list[ShopDocument] = [
-        await _save_document(
-            db,
-            shop=shop,
-            document_type=ShopDocumentType.OWNER_NID,
-            file=owner_nid,
-            uploaded_by_user_id=user.id,
+    # Files hit the disk before the commit; if anything after that fails, the
+    # rollback must not leave them behind with no row pointing at them.
+    saved_files: list[str] = []
+    try:
+        slug = await _unique_slug(db, payload.shop_name)
+        shop = Shop(
+            name=payload.shop_name,
+            slug=slug,
+            email=payload.shop_email,
+            phone=payload.shop_phone,
+            address=payload.shop_address,
+            created_by_user_id=user.id,
         )
-    ]
-    for document_type, file in (
-        (ShopDocumentType.TRADE_LICENSE, trade_license),
-        (ShopDocumentType.TIN_CERTIFICATE, tin_certificate),
-        (ShopDocumentType.OTHER, other_document),
-    ):
-        if file is not None and file.filename and file.size:
-            documents.append(
-                await _save_document(
+        db.add(shop)
+        await db.flush()  # assign shop.id for the membership + document FKs
+
+        if shop_logo is not None and shop_logo.filename and shop_logo.size:
+            shop.logo = await save_upload(shop_logo, subdir=f"shops/{shop.uid}/logo", kind="image")
+            saved_files.append(shop.logo)
+
+        membership = ShopMembership(
+            user_id=user.id,
+            shop_id=shop.id,
+            role=MembershipRole.OWNER,
+            invited_by_user_id=user.id,
+        )
+        db.add(membership)
+
+        documents: list[ShopDocument] = []
+        for document_type, file in (
+            (ShopDocumentType.OWNER_NID, owner_nid),
+            (ShopDocumentType.TRADE_LICENSE, trade_license),
+            (ShopDocumentType.TIN_CERTIFICATE, tin_certificate),
+            (ShopDocumentType.OTHER, other_document),
+        ):
+            if file is not None and file.filename and file.size:
+                document = await _save_document(
                     db,
                     shop=shop,
                     document_type=document_type,
                     file=file,
                     uploaded_by_user_id=user.id,
                 )
-            )
+                saved_files.append(document.file_url)
+                documents.append(document)
 
-    user.active_shop = shop
-
-    await db.commit()
+        user.active_shop = shop
+        await db.commit()
+    except BaseException:
+        await delete_uploads(saved_files)
+        raise
     await db.refresh(user)
     await db.refresh(shop)
     for document in documents:
@@ -282,7 +286,7 @@ async def upload_logo(
     """
     shop = await require_shop_owner(db, shop_uid=shop_uid, user_id=user_id)
 
-    shop.logo = await save_upload(file, subdir=f"shops/{shop.uid}/logo")
+    shop.logo = await save_upload(file, subdir=f"shops/{shop.uid}/logo", kind="image")
     record_audit(
         db,
         shop_id=shop.id,

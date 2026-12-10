@@ -37,6 +37,8 @@ export function useAuditLog(shopUid: string | null, query: AuditQuery = {}) {
 
   return useQuery({
     queryKey: ['audit', shopUid, { category, actorUid, start, page, limit }],
+    // Every write elsewhere adds entries; never serve a cached page as current.
+    staleTime: 0,
     queryFn: async (): Promise<AuditPageData | null> => {
       const response = await axios.get<ApiResponse<{ entries: AuditEntry[] }>>(
         `/shops/${shopUid}/audit`,

@@ -5,7 +5,7 @@ import { Button } from '@components/ui/Button';
 import { LockIcon, WarningIcon } from '@components/ui/icons';
 import { toFieldErrors } from '@lib/apiErrors';
 import { formatDateTime } from '@lib/format';
-import { useAuthStore } from '@stores/auth';
+import { startSession } from '@lib/session';
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
@@ -25,7 +25,6 @@ const BUTTON_GLOW =
 export function InvitePage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
-  const setSession = useAuthStore((state) => state.setSession);
 
   const preview = useInvitePreview(token);
   const accept = useAcceptInvite();
@@ -52,7 +51,7 @@ export function InvitePage() {
         onSuccess: (response) => {
           const data = response.data;
           if (!data) return;
-          setSession(
+          startSession(
             data.user.name,
             data.tokens,
             data.user.active_shop?.uid ?? null,

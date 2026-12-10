@@ -153,6 +153,32 @@ uvicorn app.main:app --reload --port 8000
 Uvicorn workers (`gunicorn app.main:app -k uvicorn.workers.UvicornWorker`).
 Process management isn't configured in this phase.
 
+### Production checklist
+
+- `APP_ENV=production`. The app **refuses to start** in production while
+  `USE_FIXED_OTP` is on, the two JWT secrets are equal, shorter than 32
+  characters or contain `changeme`, or any public URL (`API_BASE_URL`,
+  `WEB_BASE_URL`, `MEDIA_LOCAL_BASE_URL`) points at localhost.
+- **Behind a reverse proxy**, start Uvicorn with
+  `--proxy-headers --forwarded-allow-ips=<proxy IP>`. Without it every client
+  shares the proxy's IP and the per-IP rate limits throttle everyone together.
+- **DB pool:** each worker opens up to `DB_POOL_SIZE + DB_MAX_OVERFLOW`
+  connections (default 10 + 10). Keep `workers × 20` under Postgres
+  `max_connections`, or use PgBouncer. `DB_STATEMENT_TIMEOUT_MS` and
+  `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` stop a runaway query or a stuck
+  transaction from holding a connection.
+- Run `alembic upgrade head` before starting the new release.
+- Create the first superuser with the CLI. In production it rejects the default
+  password and anything shorter than 12 characters.
+- `ENABLE_DOCS=false`.
+- **Known limits:** forgot-password sends its OTP by SMS, so it needs a real SMS
+  provider in production (fixed OTP is refused). Media is stored on local disk
+  (`MEDIA_LOCAL_UPLOAD_DIR`); back that directory up, and give every instance the same
+  shared volume. Shop documents are private and served only through
+  short-lived signed links (`/api/files/...`), never from `/media`. Access
+  tokens stay valid until they expire (`JWT_ACCESS_EXPIRES_DAYS`); sign-out and
+  password reset revoke refresh tokens straight away.
+
 ---
 
 ## Frontend setup

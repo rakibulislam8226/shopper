@@ -30,17 +30,37 @@ def _sale_conditions(
     return conditions
 
 
-def _returns_subquery() -> Any:
+def _returns_for(sale_ids: Any) -> Any:
+    """Returned quantity/refund per sale, for the given sales only.
+
+    Restricting to ``sale_ids`` (the window's sales) keeps the aggregate to
+    the rows the report needs instead of every return of every shop.
+    """
     return (
         select(
             SaleReturn.sale_transaction_id.label("sale_id"),
             func.sum(SaleReturn.quantity).label("quantity"),
             func.sum(SaleReturn.refund_amount).label("refunded"),
         )
-        .where(SaleReturn.deleted_at.is_(None))
+        .where(SaleReturn.deleted_at.is_(None), SaleReturn.sale_transaction_id.in_(sale_ids))
         .group_by(SaleReturn.sale_transaction_id)
         .subquery()
     )
+
+
+def _return_conditions(
+    *, shop_id: int, seller_id: int | None, start: datetime, end: datetime
+) -> list[Any]:
+    """Returns *made* in the window — refunds are booked on the day money goes back."""
+    conditions: list[Any] = [
+        SaleReturn.shop_id == shop_id,
+        SaleReturn.deleted_at.is_(None),
+        SaleReturn.returned_at >= start,
+        SaleReturn.returned_at < end,
+    ]
+    if seller_id is not None:
+        conditions.append(SaleTransaction.sold_by_user_id == seller_id)
+    return conditions
 
 
 def _unit_cost() -> Any:
@@ -53,25 +73,43 @@ def _unit_cost() -> Any:
 async def period_totals(
     db: AsyncSession, *, shop_id: int, seller_id: int | None, start: datetime, end: datetime
 ) -> tuple[int, Decimal, Decimal, Decimal, Decimal]:
-    """``(count, items_sold, gross, refunded, cost_of_goods)``; returned units
-    are taken out of items sold and cost of goods."""
-    returns = _returns_subquery()
-    kept = SaleTransaction.quantity - func.coalesce(returns.c.quantity, 0)
-    row = (
+    """``(count, items_sold, gross, refunded, cost_of_goods)`` for the window.
+
+    Sales count by when they were made; returns by when they were made, so a
+    refund today for last week's sale lowers today's figures (as the cash
+    drawer does) and never rewrites a past period.
+    """
+    sold = (
         await db.execute(
             select(
                 func.count(SaleTransaction.id),
-                func.coalesce(func.sum(kept), 0),
+                func.coalesce(func.sum(SaleTransaction.quantity), 0),
                 func.coalesce(func.sum(SaleTransaction.total_amount), 0),
-                func.coalesce(func.sum(returns.c.refunded), 0),
-                func.coalesce(func.sum(kept * _unit_cost()), 0),
+                func.coalesce(func.sum(SaleTransaction.quantity * _unit_cost()), 0),
             )
             .join(InventoryBatch, InventoryBatch.id == SaleTransaction.inventory_batch_id)
-            .outerjoin(returns, returns.c.sale_id == SaleTransaction.id)
             .where(*_sale_conditions(shop_id=shop_id, seller_id=seller_id, start=start, end=end))
         )
     ).one()
-    return int(row[0]), Decimal(row[1]), Decimal(row[2]), Decimal(row[3]), Decimal(row[4])
+    returned = (
+        await db.execute(
+            select(
+                func.coalesce(func.sum(SaleReturn.quantity), 0),
+                func.coalesce(func.sum(SaleReturn.refund_amount), 0),
+                func.coalesce(func.sum(SaleReturn.quantity * _unit_cost()), 0),
+            )
+            .join(SaleTransaction, SaleTransaction.id == SaleReturn.sale_transaction_id)
+            .join(InventoryBatch, InventoryBatch.id == SaleTransaction.inventory_batch_id)
+            .where(*_return_conditions(shop_id=shop_id, seller_id=seller_id, start=start, end=end))
+        )
+    ).one()
+    return (
+        int(sold[0]),
+        Decimal(sold[1]) - Decimal(returned[0]),
+        Decimal(sold[2]),
+        Decimal(returned[1]),
+        Decimal(sold[3]) - Decimal(returned[2]),
+    )
 
 
 async def daily_totals(
@@ -83,20 +121,28 @@ async def daily_totals(
     end: datetime,
     tz: str,
 ) -> dict[date, tuple[int, Decimal]]:
-    """``{local_date: (count, net)}`` for days that had sales, grouped in ``tz``."""
-    returns = _returns_subquery()
-    day = cast(func.timezone(tz, SaleTransaction.sold_at), Date).label("day")
-    result = await db.execute(
-        select(
-            day,
-            func.count(SaleTransaction.id),
-            func.sum(SaleTransaction.total_amount - func.coalesce(returns.c.refunded, 0)),
-        )
-        .outerjoin(returns, returns.c.sale_id == SaleTransaction.id)
+    """``{local_date: (count, net)}`` grouped in ``tz``: each day's sales minus
+    the refunds paid out that day (same booking rule as ``period_totals``)."""
+    sale_day = cast(func.timezone(tz, SaleTransaction.sold_at), Date).label("day")
+    sales = await db.execute(
+        select(sale_day, func.count(SaleTransaction.id), func.sum(SaleTransaction.total_amount))
         .where(*_sale_conditions(shop_id=shop_id, seller_id=seller_id, start=start, end=end))
-        .group_by(day)
+        .group_by(sale_day)
     )
-    return {row[0]: (int(row[1]), Decimal(row[2])) for row in result.all()}
+    by_day: dict[date, tuple[int, Decimal]] = {
+        row[0]: (int(row[1]), Decimal(row[2])) for row in sales.all()
+    }
+    return_day = cast(func.timezone(tz, SaleReturn.returned_at), Date).label("day")
+    refunds = await db.execute(
+        select(return_day, func.sum(SaleReturn.refund_amount))
+        .join(SaleTransaction, SaleTransaction.id == SaleReturn.sale_transaction_id)
+        .where(*_return_conditions(shop_id=shop_id, seller_id=seller_id, start=start, end=end))
+        .group_by(return_day)
+    )
+    for day, refunded in refunds.all():
+        count, gross = by_day.get(day, (0, Decimal("0")))
+        by_day[day] = (count, gross - Decimal(refunded))
+    return by_day
 
 
 async def top_products(
@@ -108,15 +154,17 @@ async def top_products(
     end: datetime,
     limit: int,
 ) -> list[tuple[Product, Decimal, Decimal]]:
-    """``(product, quantity_kept, net)`` ranked by net revenue."""
-    returns = _returns_subquery()
+    """``(product, quantity_kept, net)`` ranked by net revenue, for the
+    window's sales net of their own returns."""
+    conditions = _sale_conditions(shop_id=shop_id, seller_id=seller_id, start=start, end=end)
+    returns = _returns_for(select(SaleTransaction.id).where(*conditions))
     net = func.sum(SaleTransaction.total_amount - func.coalesce(returns.c.refunded, 0))
     quantity = func.sum(SaleTransaction.quantity - func.coalesce(returns.c.quantity, 0))
     result = await db.execute(
         select(Product, quantity, net)
         .join(SaleTransaction, SaleTransaction.product_id == Product.id)
         .outerjoin(returns, returns.c.sale_id == SaleTransaction.id)
-        .where(*_sale_conditions(shop_id=shop_id, seller_id=seller_id, start=start, end=end))
+        .where(*conditions)
         .group_by(Product.id)
         .having(net > 0)
         .order_by(net.desc(), Product.name)

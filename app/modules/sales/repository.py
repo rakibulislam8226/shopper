@@ -51,14 +51,21 @@ class SaleRow:
     refunded_amount: Decimal
 
 
-def _returns_subquery() -> Any:
+def _returns_subquery(filters: SalesFilter) -> Any:
+    """Per-sale return totals, limited to the sales ``filters`` selects —
+    never an aggregate over the whole ``sale_returns`` table."""
+    sale_ids = select(SaleTransaction.id).where(*filters.conditions())
     return (
         select(
             SaleReturn.sale_transaction_id.label("sale_id"),
             func.sum(SaleReturn.quantity).label("returned_quantity"),
             func.sum(SaleReturn.refund_amount).label("refunded_amount"),
         )
-        .where(SaleReturn.deleted_at.is_(None))
+        .where(
+            SaleReturn.shop_id == filters.shop_id,
+            SaleReturn.deleted_at.is_(None),
+            SaleReturn.sale_transaction_id.in_(sale_ids),
+        )
         .group_by(SaleReturn.sale_transaction_id)
         .subquery()
     )
@@ -67,7 +74,7 @@ def _returns_subquery() -> Any:
 async def list_sales(
     db: AsyncSession, *, filters: SalesFilter, page: int, limit: int
 ) -> tuple[list[SaleRow], int]:
-    returns = _returns_subquery()
+    returns = _returns_subquery(filters)
     base_query = (
         select(
             SaleTransaction,

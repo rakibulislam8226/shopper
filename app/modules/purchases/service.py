@@ -28,6 +28,7 @@ from app.modules.products.models import Product
 from app.modules.products.repository import get_product_by_uid
 from app.modules.purchases.models import PurchaseReturn
 from app.modules.purchases.repository import list_returns as list_returns_repo
+from app.modules.purchases.repository import returned_so_far
 from app.modules.purchases.schemas import (
     PurchaseReturnProductRef,
     PurchaseReturnPublic,
@@ -91,7 +92,16 @@ async def return_to_supplier(
             field="quantity",
         )
 
-    limit = landed_cost(batch.unit_cost, batch.carry_cost, batch.quantity, payload.quantity)
+    # Cumulative, so rounding each partial return separately can never refund
+    # more in total than the lot cost.
+    prior_quantity, prior_refund = await returned_so_far(db, batch_id=batch.id)
+    limit = max(
+        landed_cost(
+            batch.unit_cost, batch.carry_cost, batch.quantity, prior_quantity + payload.quantity
+        )
+        - prior_refund,
+        Decimal("0"),
+    )
     refund = payload.refund_amount if payload.refund_amount is not None else limit
     if refund > limit:
         raise AppError(

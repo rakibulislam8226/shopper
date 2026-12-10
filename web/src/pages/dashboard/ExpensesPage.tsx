@@ -19,6 +19,7 @@ import { Pagination } from '@components/ui/Pagination';
 import { Select, type SelectOption } from '@components/ui/Select';
 import { toFieldErrors } from '@lib/apiErrors';
 import { formatCurrency, formatDate, todayIsoDate } from '@lib/format';
+import { useClampPage } from '@lib/useClampPage';
 import { useAuthStore } from '@stores/auth';
 import { type FormEvent, useMemo, useState } from 'react';
 
@@ -94,6 +95,7 @@ function ExpensesSection({ shopUid }: { shopUid: string }) {
     page,
     limit: PAGE_SIZE,
   });
+  useClampPage(data?.meta, setPage);
 
   if ((error as { httpStatus?: number } | null)?.httpStatus === 403) {
     return (

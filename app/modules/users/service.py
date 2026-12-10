@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.exceptions import AppError
 from app.core.logging import get_logger
-from app.core.otp import send_otp
+from app.core.otp import can_send_otp, send_otp
 from app.core.otp import verify_otp as verify_otp_code
 from app.core.security import (
     TokenError,
@@ -24,6 +24,7 @@ from app.core.security import (
     verify_password,
 )
 from app.db.enums import ShopStatus
+from app.modules.memberships.access import shop_unavailable_message
 from app.modules.memberships.repository import get_active_membership, list_user_shops
 from app.modules.shops.repository import get_shop_by_uid
 from app.modules.users.models import User
@@ -94,6 +95,24 @@ async def issue_tokens(user: User) -> TokenPair:
         refresh_token=refresh.token,
         expires_in=settings.jwt_access_expires_days * 24 * 60 * 60,
     )
+
+
+async def revoke_all_sessions(user_uid: str) -> None:
+    """Drop every refresh token of a user (password reset): stolen sessions end
+    at their next refresh. SCAN is fine here — this runs once per reset."""
+    keys = [key async for key in redis_client.scan_iter(match=_refresh_key(user_uid, "*"))]
+    if keys:
+        await redis_client.delete(*keys)
+
+
+async def logout(refresh_token: str) -> None:
+    """Revoke the presented refresh token. Silent for an invalid one — the
+    client is signing out either way."""
+    try:
+        claims = decode_token(refresh_token, "refresh")
+    except TokenError:
+        return
+    await _revoke_refresh_jti(str(claims["sub"]), str(claims["jti"]))
 
 
 async def _revoke_refresh_jti(subject: str, jti: str) -> bool:
@@ -207,9 +226,7 @@ async def switch_active_shop(
             shop_uid=str(shop.uid),
             shop_status=shop.status.value,
         )
-        raise AppError(
-            _shop_unavailable_message(shop.status), status_code=status.HTTP_403_FORBIDDEN
-        )
+        raise AppError(shop_unavailable_message(shop.status), status_code=status.HTTP_403_FORBIDDEN)
 
     user.active_shop = shop
     await db.commit()
@@ -235,6 +252,11 @@ async def forgot_password(db: AsyncSession, payload: ForgotPasswordRequest) -> N
             field="phone",
         )
 
+    if not await can_send_otp(payload.phone, _PASSWORD_RESET_OTP_PURPOSE):
+        raise AppError(
+            "Too many codes requested for this number. Try again in an hour.",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
     await send_otp(payload.phone, _PASSWORD_RESET_OTP_PURPOSE)
     logger.info("forgot_password_otp_sent", user_uid=str(user.uid))
 
@@ -286,15 +308,6 @@ async def reset_password(db: AsyncSession, payload: ResetPasswordRequest) -> Non
 
     user.password_hash = hash_password(payload.new_password)
     await db.commit()
+    await revoke_all_sessions(str(user.uid))
 
     logger.info("password_reset_succeeded", user_uid=str(user.uid))
-
-
-def _shop_unavailable_message(shop_status: ShopStatus) -> str:
-    if shop_status == ShopStatus.PENDING:
-        return "This shop is under admin review and is not yet active."
-    if shop_status == ShopStatus.REJECTED:
-        return "This shop's approval was rejected. Contact support."
-    if shop_status == ShopStatus.SUSPENDED:
-        return "This shop has been suspended. Contact your administrator."
-    return "This shop is no longer available."

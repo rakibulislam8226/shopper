@@ -114,9 +114,7 @@ async def upload_logo(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> JSONResponse:
-    result = await service.upload_logo(
-        db, shop_uid=shop_uid, user_id=current_user.id, file=file
-    )
+    result = await service.upload_logo(db, shop_uid=shop_uid, user_id=current_user.id, file=file)
     return success_response(
         data=result.model_dump(mode="json"),
         message="Logo updated",

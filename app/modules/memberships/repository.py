@@ -8,6 +8,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.enums import MembershipRole, MembershipStatus, ShopStatus
+from app.db.search import escape_like
 from app.modules.memberships.models import ShopMembership
 from app.modules.sales.models import SaleTransaction
 from app.modules.shops.models import Shop
@@ -39,9 +40,7 @@ async def get_active_membership(
     return result.scalar_one_or_none()
 
 
-async def get_membership(
-    db: AsyncSession, *, user_id: int, shop_id: int
-) -> ShopMembership | None:
+async def get_membership(db: AsyncSession, *, user_id: int, shop_id: int) -> ShopMembership | None:
     """Return the (user, shop) membership row regardless of status, if any.
 
     Exactly one row ever exists per pair (see the model docstring) — used to
@@ -80,8 +79,13 @@ async def list_shop_members(
     if role is not None:
         conditions.append(ShopMembership.role == role)
     if q:
-        pattern = f"%{q}%"
-        conditions.append(or_(User.name.ilike(pattern), User.phone.ilike(pattern)))
+        pattern = f"%{escape_like(q)}%"
+        conditions.append(
+            or_(
+                User.name.ilike(pattern, escape="\\"),
+                User.phone.ilike(pattern, escape="\\"),
+            )
+        )
 
     base_query = (
         select(ShopMembership, User)

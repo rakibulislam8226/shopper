@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -68,6 +69,17 @@ async def lock_open_batches_fifo(
     return list(result.scalars().all())
 
 
+async def net_adjustment(db: AsyncSession, *, batch_id: int) -> Decimal:
+    """Sum of every manual adjustment / stock-out on a batch (negative = removed)."""
+    total = await db.scalar(
+        select(func.coalesce(func.sum(InventoryMovementLog.quantity_change), 0)).where(
+            InventoryMovementLog.inventory_batch_id == batch_id,
+            InventoryMovementLog.type == InventoryMovementType.ADJUSTMENT,
+        )
+    )
+    return Decimal(total or 0)
+
+
 async def list_batches(
     db: AsyncSession,
     *,
@@ -121,7 +133,11 @@ async def list_movements(
         .join(User, User.id == InventoryMovementLog.created_by_user_id)
         .where(*conditions)
     )
-    total = await db.scalar(select(func.count()).select_from(base_query.subquery()))
+    # The joins are inner joins on NOT NULL foreign keys, so they can't change
+    # the count — count the log table alone.
+    total = await db.scalar(
+        select(func.count()).select_from(InventoryMovementLog).where(*conditions)
+    )
     result = await db.execute(
         base_query.order_by(InventoryMovementLog.created_at.desc(), InventoryMovementLog.id.desc())
         .offset((page - 1) * limit)

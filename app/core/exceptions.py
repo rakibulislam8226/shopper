@@ -25,6 +25,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import get_logger
@@ -105,7 +106,7 @@ async def validation_exception_handler(
     return error_response(
         message="Please check the highlighted fields.",
         errors=_field_errors_from_pydantic(exc),
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
     )
 
 
@@ -122,8 +123,49 @@ async def pydantic_validation_exception_handler(
     return error_response(
         message="Please check the highlighted fields.",
         errors=_field_errors_from_pydantic(exc),
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
     )
+
+
+def _sqlstate(exc: DBAPIError) -> str:
+    """The PostgreSQL SQLSTATE behind a DBAPI error ("" when unknown)."""
+    orig = exc.orig
+    for candidate in (orig, getattr(orig, "__cause__", None)):
+        code = getattr(candidate, "sqlstate", None)
+        if isinstance(code, str):
+            return code
+    return ""
+
+
+async def db_error_handler(request: Request, exc: DBAPIError) -> JSONResponse:
+    """Map client-caused database errors to 4xx instead of a 500.
+
+    Service code checks the common cases up front with friendly messages;
+    this is the safety net for what slips past them — a unique-key race
+    between two concurrent requests (class 23), or a value PostgreSQL can't
+    store such as a NUL byte or an out-of-range number (class 22). Anything
+    else is still a genuine server error.
+    """
+    code = _sqlstate(exc)
+    if code.startswith("23"):
+        logger.warning("db_integrity_conflict", path=request.url.path, sqlstate=code)
+        return error_response(
+            message="This conflicts with an existing record. Refresh and try again.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+    if code.startswith("22"):
+        logger.warning("db_invalid_value", path=request.url.path, sqlstate=code)
+        return error_response(
+            message="One of the values is invalid or too large.",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+    if code in ("40001", "40P01"):
+        logger.warning("db_retryable_conflict", path=request.url.path, sqlstate=code)
+        return error_response(
+            message="The shop was busy with another change. Please try again.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+    return await unhandled_exception_handler(request, exc)
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -144,4 +186,5 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, validation_exception_handler)  # type: ignore[arg-type]
     app.add_exception_handler(ValidationError, pydantic_validation_exception_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(DBAPIError, db_error_handler)  # type: ignore[arg-type]
     app.add_exception_handler(Exception, unhandled_exception_handler)

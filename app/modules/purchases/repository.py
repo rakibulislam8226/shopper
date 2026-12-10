@@ -40,3 +40,19 @@ async def list_returns(
     )
     rows = [(r[0], r[1], r[2], r[3]) for r in result.all()]
     return rows, int(total), Decimal(refunded)
+
+
+async def returned_so_far(db: AsyncSession, *, batch_id: int) -> tuple[Decimal, Decimal]:
+    """``(quantity, refund)`` already returned to the supplier from this batch."""
+    row = (
+        await db.execute(
+            select(
+                func.coalesce(func.sum(PurchaseReturn.quantity), 0),
+                func.coalesce(func.sum(PurchaseReturn.refund_amount), 0),
+            ).where(
+                PurchaseReturn.inventory_batch_id == batch_id,
+                PurchaseReturn.deleted_at.is_(None),
+            )
+        )
+    ).one()
+    return Decimal(row[0]), Decimal(row[1])

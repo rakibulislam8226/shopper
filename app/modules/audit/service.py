@@ -25,8 +25,7 @@ from app.db.enums import MembershipRole
 from app.modules.audit.models import AuditLog
 from app.modules.audit.repository import AuditFilter, list_audit_logs
 from app.modules.audit.schemas import AuditActor, AuditEntryPublic, AuditListResponse
-from app.modules.memberships.repository import get_active_membership
-from app.modules.shops.repository import get_shop_by_uid
+from app.modules.memberships.access import require_shop_member
 from app.modules.users.repository import get_user_by_uid
 
 _SHOP_NOT_FOUND = "Shop not found"
@@ -99,12 +98,7 @@ async def list_shop_audit(
     limit: int,
 ) -> tuple[AuditListResponse, int]:
     """Owner-only: the audit log exists to oversee everyone else, managers included."""
-    shop = await get_shop_by_uid(db, shop_uid)
-    if shop is None:
-        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
-    membership = await get_active_membership(db, user_id=user_id, shop_id=shop.id)
-    if membership is None:
-        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
+    shop, membership = await require_shop_member(db, shop_uid=shop_uid, user_id=user_id)
     if membership.role != MembershipRole.OWNER:
         raise AppError(_ONLY_OWNER, status_code=status.HTTP_403_FORBIDDEN)
 

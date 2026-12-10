@@ -40,6 +40,7 @@ class InventoryBatch(BaseModel):
     __table_args__ = (
         CheckConstraint("quantity >= 0", name="quantity_non_negative"),
         CheckConstraint("remaining_quantity >= 0", name="remaining_quantity_non_negative"),
+        CheckConstraint("remaining_quantity <= quantity", name="remaining_within_quantity"),
         CheckConstraint("unit_cost >= 0", name="unit_cost_non_negative"),
         CheckConstraint("carry_cost >= 0", name="carry_cost_non_negative"),
         # FIFO consumption: "oldest open batches for product X in shop Y".
@@ -110,6 +111,8 @@ class InventoryMovementLog(BaseModel):
             "product_id",
             "created_at",
         ),
+        # The shop-wide movement history (no product filter), newest first.
+        Index("ix_inventory_movement_logs_shop_id_created_at", "shop_id", "created_at"),
     )
 
     shop_id: Mapped[int] = mapped_column(

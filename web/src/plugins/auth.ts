@@ -65,8 +65,33 @@ function isSameOrigin(url: string | undefined): boolean {
   }
 }
 
-/** Run the refresh exchange, updating the store. Resolves to the new access token. */
+/**
+ * Run the refresh exchange, updating the store. Resolves to the new access token.
+ *
+ * Refresh tokens rotate, and every open tab shares one stored session. So the
+ * exchange runs under a cross-tab lock, and first re-reads localStorage: when
+ * another tab has already rotated the pair, its fresh access token is used
+ * instead of presenting the consumed refresh token (which would be rejected
+ * and sign this tab out).
+ */
 async function performRefresh(): Promise<string | null> {
+  const staleAccessToken = useAuthStore.getState().accessToken;
+  const exchange = async (): Promise<string | null> => {
+    await useAuthStore.persist.rehydrate();
+    const { accessToken } = useAuthStore.getState();
+    if (accessToken && accessToken !== staleAccessToken && !isExpired(accessToken)) {
+      return accessToken;
+    }
+    return exchangeRefreshToken();
+  };
+  // `navigator.locks` is missing only on very old browsers and insecure origins.
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    return navigator.locks.request('shopper.auth.refresh', exchange);
+  }
+  return exchange();
+}
+
+async function exchangeRefreshToken(): Promise<string | null> {
   const { refreshToken, setTokens } = useAuthStore.getState();
 
   // No refresh token, or it is past its own expiry — nothing worth sending.
