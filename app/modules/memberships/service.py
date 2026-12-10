@@ -131,6 +131,42 @@ def member_public(
     )
 
 
+async def attach_member(
+    db: AsyncSession,
+    *,
+    user: User,
+    shop: Shop,
+    role: MembershipRole,
+    invited_by_user_id: int,
+) -> ShopMembership:
+    """Give ``user`` an ACTIVE ``role`` membership on ``shop`` (flushed, not committed).
+
+    409 if they are already an active member. A removed or resigned member
+    is reactivated on their existing row rather than given a second one —
+    see the model docstring. Shared by direct add and invite acceptance.
+    """
+    membership = await get_membership(db, user_id=user.id, shop_id=shop.id)
+    if membership is not None:
+        if membership.status == MembershipStatus.ACTIVE:
+            raise AppError(_ALREADY_A_MEMBER, status_code=status.HTTP_409_CONFLICT, field="phone")
+        membership.role = role
+        membership.status = MembershipStatus.ACTIVE
+        membership.invited_by_user_id = invited_by_user_id
+        membership.joined_at = datetime.now(UTC)
+        membership.left_at = None
+    else:
+        membership = ShopMembership(
+            user_id=user.id,
+            shop_id=shop.id,
+            role=role,
+            invited_by_user_id=invited_by_user_id,
+        )
+        db.add(membership)
+
+    await db.flush()
+    return membership
+
+
 async def add_member(
     db: AsyncSession, *, shop_uid: UUID, actor_user_id: int, payload: AddMemberRequest
 ) -> AddMemberResponse:
@@ -162,26 +198,9 @@ async def add_member(
         db.add(user)
         await db.flush()  # assign user.id for the membership FK below
 
-    membership = await get_membership(db, user_id=user.id, shop_id=shop.id)
-    if membership is not None:
-        if membership.status == MembershipStatus.ACTIVE:
-            raise AppError(_ALREADY_A_MEMBER, status_code=status.HTTP_409_CONFLICT, field="phone")
-        # Reactivate rather than insert a second row — see the model docstring.
-        membership.role = payload.role
-        membership.status = MembershipStatus.ACTIVE
-        membership.invited_by_user_id = actor_user_id
-        membership.joined_at = datetime.now(UTC)
-        membership.left_at = None
-    else:
-        membership = ShopMembership(
-            user_id=user.id,
-            shop_id=shop.id,
-            role=payload.role,
-            invited_by_user_id=actor_user_id,
-        )
-        db.add(membership)
-
-    await db.flush()
+    membership = await attach_member(
+        db, user=user, shop=shop, role=payload.role, invited_by_user_id=actor_user_id
+    )
     record_audit(
         db,
         shop_id=shop.id,

@@ -132,6 +132,14 @@ function describe(entry: AuditEntry): string {
       return `Added ${subject} as ${str(after, 'role')}`;
     case 'member.role_changed':
       return `Changed ${subject}'s role from ${str(before, 'role')} to ${str(after, 'role')}`;
+    case 'member.invited':
+      return `Invited ${subject} as ${str(after, 'role')}`;
+    case 'member.invite_resent':
+      return `Sent a new invite link to ${subject}`;
+    case 'member.invite_cancelled':
+      return `Cancelled the invite for ${subject}`;
+    case 'member.joined':
+      return `${subject} joined as ${str(after, 'role')} from an invite link`;
     case 'member.removed':
       return `Removed ${subject} from the shop`;
     case 'shop.profile_updated':

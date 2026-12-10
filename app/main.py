@@ -30,6 +30,8 @@ from app.modules.admin.router import router as admin_router
 from app.modules.audit.router import router as audit_router
 from app.modules.expenses.router import router as expenses_router
 from app.modules.inventory.router import router as inventory_router
+from app.modules.invites.router import public_router as invites_public_router
+from app.modules.invites.router import router as invites_router
 from app.modules.memberships.router import router as memberships_router
 from app.modules.products.router import router as products_router
 from app.modules.purchases.router import router as purchases_router
@@ -129,6 +131,8 @@ app.include_router(reports_router, prefix="/api/shops")
 app.include_router(purchases_router, prefix="/api/shops")
 app.include_router(expenses_router, prefix="/api/shops")
 app.include_router(audit_router, prefix="/api/shops")
+app.include_router(invites_router, prefix="/api/shops")
+app.include_router(invites_public_router, prefix="/api/invites")
 app.include_router(admin_router)
 
 # Serves whatever app.core.storage.save_upload wrote to disk. Only relevant

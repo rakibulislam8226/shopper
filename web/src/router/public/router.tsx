@@ -2,6 +2,7 @@ import { RedirectAuthenticated } from '@components/auth/RedirectAuthenticated';
 import { AppLayout } from '@components/layout/AppLayout';
 import { AuthPage } from '@pages/AuthPage';
 import { ForgotPasswordPage } from '@pages/ForgotPasswordPage';
+import { InvitePage } from '@pages/InvitePage';
 import { LandingPage } from '@pages/LandingPage';
 import { SignupDocumentsPage } from '@pages/SignupDocumentsPage';
 import { Navigate, type RouteObject } from 'react-router-dom';
@@ -36,6 +37,9 @@ export function createPublicRoutes(routes: RoutePaths): RouteObject[] {
         { path: routes.signup, element: <AuthPage /> },
         { path: `${routes.signup}/documents`, element: <SignupDocumentsPage /> },
         { path: routes.forgotPassword, element: <ForgotPasswordPage /> },
+        // Deliberately not behind an authenticated-redirect: a signed-in person
+        // may be accepting an invite for a different (or the same) account.
+        { path: `${routes.invite}/:token`, element: <InvitePage /> },
 
         // Catch-all. Without it an unknown path — a stale bookmark, a typo, a
         // route that used to exist — matches nothing and React Router renders

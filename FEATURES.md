@@ -20,8 +20,10 @@ _Last updated: 2026-12-10._
 - ✅ Add employee (owner adds manager/staff; manager adds staff only)
 - ✅ List, search, filter by role, pagination, per-staff lifetime sales
 - ✅ Edit role, remove/deactivate
-- ⏳ Invite-by-link flow — right now a manager/owner sets the new staff's password directly; a proper "invite, they set their own password" flow is a recommended upgrade
-- ⏳ Resend-invite — depends on the invite flow above
+- ✅ Invite by link — owner/manager creates a one-time link (7-day expiry) for a name, phone and role; the person sets their own password, or confirms their existing account's password, and is signed straight in
+- ✅ Pending invites list with new link (old link stops working) and cancel; share via copy or WhatsApp
+- ✅ Direct add with a password set by the owner/manager is still available
+- ⏳ Invite links are shared by hand — automatic SMS delivery waits on a real SMS provider
 
 ## Products
 - ✅ Categories: search, select, or create inline
@@ -90,4 +92,4 @@ _Last updated: 2026-12-10._
 - ⏳ Automated tests on the frontend — backend has tests, frontend has none yet.
 
 ## My suggested order
-1. ~~Inventory~~ ✅ → 2. ~~Sales~~ ✅ → 3. ~~Reports/Overview numbers~~ ✅ → 4. ~~Purchases & Expenses~~ ✅ → 5. ~~Audit log~~ ✅ → 6. Real SMS provider → 7. Invite-by-link for staff → 8. Multi-shop switch UI → 9. S3 storage
+1. ~~Inventory~~ ✅ → 2. ~~Sales~~ ✅ → 3. ~~Reports/Overview numbers~~ ✅ → 4. ~~Purchases & Expenses~~ ✅ → 5. ~~Audit log~~ ✅ → 6. Real SMS provider → 7. ~~Invite-by-link for staff~~ ✅ → 8. Multi-shop switch UI → 9. S3 storage

@@ -1,4 +1,13 @@
 import {
+  type Invite,
+  type InviteLinkData,
+  type InviteRole,
+  useCancelInvite,
+  useCreateInvite,
+  useInvites,
+  useResendInvite,
+} from '@api/invites';
+import {
   type AddEmployeePayload,
   type Employee,
   type MembershipRole,
@@ -21,7 +30,7 @@ import { cn } from '@lib/cn';
 import { formatCurrency, formatDateTime } from '@lib/format';
 import { useDebouncedValue } from '@lib/useDebouncedValue';
 import { useAuthStore } from '@stores/auth';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type InputHTMLAttributes, type ReactNode, useState } from 'react';
 
 const PAGE_SIZE = 10;
 /** Below this many characters, a search is too broad to be worth sending. */
@@ -79,6 +88,8 @@ export function EmployeesPage() {
 
 function EmployeesSection({ shopUid }: { shopUid: string }) {
   const [showAddModal, setShowAddModal] = useState(false);
+  const [addMode, setAddMode] = useState<AddMode>('invite');
+  const [sharedLink, setSharedLink] = useState<InviteLinkData | null>(null);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [removingEmployee, setRemovingEmployee] = useState<Employee | null>(null);
   const [searchInput, setSearchInput] = useState('');
@@ -97,12 +108,13 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
     limit: PAGE_SIZE,
   });
 
+  const viewerRole = data?.viewer_role;
+  const canAddEmployees = viewerRole === 'owner' || viewerRole === 'manager';
+  const invites = useInvites(shopUid, canAddEmployees);
+
   if (isError) {
     return <p className="text-sm text-rose-400">Unable to load this shop's employees.</p>;
   }
-
-  const viewerRole = data?.viewer_role;
-  const canAddEmployees = viewerRole === 'owner' || viewerRole === 'manager';
 
   /** Whether the viewer may change this member's role or remove them. */
   const canManage = (employee: Employee) => {
@@ -156,6 +168,15 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
         )}
       </div>
 
+      {canAddEmployees && (invites.data?.length ?? 0) > 0 && (
+        <PendingInvites
+          shopUid={shopUid}
+          invites={invites.data ?? []}
+          canManageManagerInvites={viewerRole === 'owner'}
+          onNewLink={setSharedLink}
+        />
+      )}
+
       {isLoading && !data ? (
         <p className="text-sm text-text-muted">Loading employees…</p>
       ) : (
@@ -174,14 +195,60 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
         open={showAddModal}
         onClose={() => setShowAddModal(false)}
         title="Add a manager or staff member"
-        description="If this phone number already has an account, it's attached to this shop as-is."
+        description={
+          addMode === 'invite'
+            ? 'Share a link — they set their own password. An existing account just confirms its password.'
+            : "If this phone number already has an account, it's attached to this shop as-is."
+        }
         size="xl"
       >
-        <AddEmployeeForm
-          shopUid={shopUid}
-          canAddManager={data?.viewer_role === 'owner'}
-          onAdded={() => setShowAddModal(false)}
-        />
+        <div className="mb-5 inline-flex rounded-lg border border-edge-strong bg-inset p-1 text-sm">
+          {ADD_MODES.map((mode) => (
+            <button
+              key={mode.value}
+              type="button"
+              onClick={() => setAddMode(mode.value)}
+              className={cn(
+                'rounded-md px-3 py-1.5 font-medium transition-colors',
+                addMode === mode.value
+                  ? 'bg-card text-text-primary shadow-sm'
+                  : 'text-text-muted hover:text-text-secondary',
+              )}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+        {addMode === 'invite' ? (
+          <InviteForm
+            shopUid={shopUid}
+            canInviteManager={viewerRole === 'owner'}
+            onCreated={(link) => {
+              setShowAddModal(false);
+              setSharedLink(link);
+            }}
+          />
+        ) : (
+          <AddEmployeeForm
+            shopUid={shopUid}
+            canAddManager={viewerRole === 'owner'}
+            onAdded={() => setShowAddModal(false)}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        open={sharedLink !== null}
+        onClose={() => setSharedLink(null)}
+        title="Share the invite link"
+        description={
+          sharedLink
+            ? `Send this to ${sharedLink.invite.name}. It works once and expires ${formatDateTime(sharedLink.invite.expires_at)}.`
+            : undefined
+        }
+        size="md"
+      >
+        {sharedLink && <InviteLinkPanel link={sharedLink} onDone={() => setSharedLink(null)} />}
       </Modal>
 
       <Modal
@@ -476,11 +543,263 @@ function AddEmployeeForm({
   );
 }
 
-const EDIT_ROLE_OPTIONS: { value: 'manager' | 'salesman'; label: string; description: string }[] =
-  [
-    { value: 'salesman', label: 'Staff (salesman)', description: 'Sells and records transactions' },
-    { value: 'manager', label: 'Manager', description: 'Can also add staff and manage the shop' },
-  ];
+type AddMode = 'invite' | 'direct';
+
+const ADD_MODES: { value: AddMode; label: string }[] = [
+  { value: 'invite', label: 'Invite by link' },
+  { value: 'direct', label: 'Set a password myself' },
+];
+
+const INVITE_STATUS_COPY: Record<'pending' | 'expired', { label: string; tone: StatusTone }> = {
+  pending: { label: 'Waiting', tone: 'neutral' },
+  expired: { label: 'Expired', tone: 'negative' },
+};
+
+function IconInput({
+  label,
+  icon,
+  error,
+  ...input
+}: {
+  label: string;
+  icon: ReactNode;
+  error?: string;
+} & InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium text-text-muted">{label}</span>
+      <div
+        className={cn(
+          'flex items-center gap-2.5 rounded-lg border bg-inset px-3.5 py-3 focus-within:ring-4',
+          error
+            ? 'border-rose-500/60 focus-within:border-rose-500 focus-within:ring-rose-500/15'
+            : 'border-edge-strong focus-within:border-indigo-500 focus-within:ring-brand-ring',
+        )}
+      >
+        <span className="shrink-0 text-text-faint">{icon}</span>
+        <input
+          {...input}
+          className="w-full bg-transparent text-base text-text-primary outline-none placeholder:text-text-faint"
+        />
+      </div>
+      <FieldError message={error} />
+    </label>
+  );
+}
+
+function InviteForm({
+  shopUid,
+  canInviteManager,
+  onCreated,
+}: {
+  shopUid: string;
+  canInviteManager: boolean;
+  onCreated: (link: InviteLinkData) => void;
+}) {
+  const createInvite = useCreateInvite();
+  const fieldErrors = toFieldErrors(createInvite.error);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [role, setRole] = useState<InviteRole>('salesman');
+
+  const roleOptions = canInviteManager
+    ? ROLE_OPTIONS
+    : ROLE_OPTIONS.filter((option) => option.value !== 'manager');
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    createInvite.mutate(
+      { shopUid, name, phone, role },
+      {
+        onSuccess: (response) => {
+          if (!response.data) return;
+          setName('');
+          setPhone('');
+          setRole('salesman');
+          onCreated(response.data);
+        },
+      },
+    );
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <IconInput
+          label="Full name"
+          icon={<UserIcon className="h-5 w-5" />}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          required
+          error={fieldErrors.name}
+        />
+        <IconInput
+          label="Phone"
+          icon={<PhoneIcon className="h-5 w-5" />}
+          type="tel"
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+          placeholder="01XXXXXXXXX"
+          required
+          error={fieldErrors.phone}
+        />
+      </div>
+      <Select
+        label="Role"
+        icon={<UsersIcon className="h-5 w-5" />}
+        value={role}
+        onChange={setRole}
+        options={roleOptions}
+        error={fieldErrors.role}
+      />
+      <Button
+        type="submit"
+        size="lg"
+        isLoading={createInvite.isPending}
+        loadingText="Creating link…"
+        className="mt-1 self-end"
+      >
+        Create invite link
+      </Button>
+    </form>
+  );
+}
+
+/** wa.me wants an international number without "+"; local BD numbers get 880. */
+function whatsAppUrl(phone: string, text: string): string {
+  const digits = phone.replace(/\D/g, '');
+  const international = /^01\d{9}$/.test(digits) ? `88${digits}` : digits;
+  return `https://wa.me/${international}?text=${encodeURIComponent(text)}`;
+}
+
+function InviteLinkPanel({ link, onDone }: { link: InviteLinkData; onDone: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const message = `You're invited to join our shop on Shopper. Open this link to set up your account: ${link.invite_url}`;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link.invite_url);
+      setCopied(true);
+    } catch {
+      // Clipboard needs a secure context; the field below stays selectable.
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <input
+        readOnly
+        value={link.invite_url}
+        onFocus={(event) => event.currentTarget.select()}
+        aria-label="Invite link"
+        className="w-full rounded-lg border border-edge-strong bg-inset px-3.5 py-3 font-mono text-sm text-text-secondary outline-none focus:border-indigo-500"
+      />
+      <p className="text-xs text-text-muted">
+        Anyone with this link can join as {link.invite.name}, so send it only to them. You won't see
+        it again — use “New link” in the pending list if it gets lost.
+      </p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <a
+          href={whatsAppUrl(link.invite.phone, message)}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center rounded-lg border border-edge-strong px-4 py-2.5 text-sm font-medium text-text-secondary hover:bg-elevated"
+        >
+          Send on WhatsApp
+        </a>
+        <Button variant="secondary" size="lg" onClick={() => void copy()}>
+          {copied ? 'Copied' : 'Copy link'}
+        </Button>
+        <Button size="lg" onClick={onDone}>
+          Done
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function PendingInvites({
+  shopUid,
+  invites,
+  canManageManagerInvites,
+  onNewLink,
+}: {
+  shopUid: string;
+  invites: Invite[];
+  canManageManagerInvites: boolean;
+  onNewLink: (link: InviteLinkData) => void;
+}) {
+  const resend = useResendInvite();
+  const cancel = useCancelInvite();
+
+  return (
+    <section className="rounded-2xl border border-edge-strong bg-card">
+      <header className="border-b border-edge-strong px-4 py-3">
+        <h2 className="text-sm font-semibold text-text-primary">Pending invites</h2>
+        <p className="text-xs text-text-muted">
+          Waiting for these people to open their link and set a password.
+        </p>
+      </header>
+      <ul className="divide-y divide-edge-strong">
+        {invites.map((invite) => {
+          const status = INVITE_STATUS_COPY[invite.status === 'expired' ? 'expired' : 'pending'];
+          const canAct = invite.role !== 'manager' || canManageManagerInvites;
+          const busy =
+            (resend.isPending && resend.variables?.inviteUid === invite.uid) ||
+            (cancel.isPending && cancel.variables?.inviteUid === invite.uid);
+          return (
+            <li key={invite.uid} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-text-secondary">{invite.name}</p>
+                <p className="truncate text-xs text-text-muted">
+                  {invite.phone} · {ROLE_COPY[invite.role].label} · invited by {invite.invited_by}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <StatusPill label={status.label} tone={status.tone} />
+                <span className="text-xs whitespace-nowrap text-text-muted">
+                  {invite.status === 'expired' ? 'Expired' : 'Expires'}{' '}
+                  {formatDateTime(invite.expires_at)}
+                </span>
+              </div>
+              {canAct && (
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      resend.mutate(
+                        { shopUid, inviteUid: invite.uid },
+                        { onSuccess: (response) => response.data && onNewLink(response.data) },
+                      )
+                    }
+                  >
+                    New link
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => cancel.mutate({ shopUid, inviteUid: invite.uid })}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+const EDIT_ROLE_OPTIONS: { value: 'manager' | 'salesman'; label: string; description: string }[] = [
+  { value: 'salesman', label: 'Staff (salesman)', description: 'Sells and records transactions' },
+  { value: 'manager', label: 'Manager', description: 'Can also add staff and manage the shop' },
+];
 
 function EditRoleForm({
   shopUid,

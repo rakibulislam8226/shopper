@@ -17,6 +17,7 @@ from app.db.base import Base
 from app.modules.audit.models import AuditLog
 from app.modules.expenses.models import ExpenseCategory, ShopExpense
 from app.modules.inventory.models import InventoryBatch, InventoryMovementLog
+from app.modules.invites.models import ShopInvite
 from app.modules.memberships.models import ShopMembership
 from app.modules.products.models import Product, ProductCategory
 from app.modules.purchases.models import PurchaseReturn
@@ -38,6 +39,7 @@ __all__ = [
     "Shop",
     "ShopDocument",
     "ShopExpense",
+    "ShopInvite",
     "ShopMembership",
     "User",
 ]
