@@ -14,6 +14,8 @@ export interface PeriodTotals {
   /** `null` for a salesman. */
   cost_of_goods: string | null;
   gross_profit: string | null;
+  expenses: string | null;
+  net_profit: string | null;
 }
 
 export interface DailyPoint {

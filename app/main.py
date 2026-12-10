@@ -27,9 +27,11 @@ from app.core.rate_limit import enforce_rate_limit
 from app.core.spa import register_spa
 from app.db.session import engine
 from app.modules.admin.router import router as admin_router
+from app.modules.expenses.router import router as expenses_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.memberships.router import router as memberships_router
 from app.modules.products.router import router as products_router
+from app.modules.purchases.router import router as purchases_router
 from app.modules.reports.router import router as reports_router
 from app.modules.sales.router import router as sales_router
 from app.modules.shops.router import router as shops_router
@@ -123,6 +125,8 @@ app.include_router(products_router, prefix="/api/shops")
 app.include_router(inventory_router, prefix="/api/shops")
 app.include_router(sales_router, prefix="/api/shops")
 app.include_router(reports_router, prefix="/api/shops")
+app.include_router(purchases_router, prefix="/api/shops")
+app.include_router(expenses_router, prefix="/api/shops")
 app.include_router(admin_router)
 
 # Serves whatever app.core.storage.save_upload wrote to disk. Only relevant

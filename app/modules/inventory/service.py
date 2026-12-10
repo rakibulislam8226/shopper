@@ -130,6 +130,7 @@ def _batch_public(
         carry_cost=batch.carry_cost if show_cost else None,
         total_cost=batch.total_unit_cost if show_cost else None,
         min_price=batch.min_price,
+        supplier_name=batch.supplier_name,
         purchased_at=batch.purchased_at,
         created_at=batch.created_at,
     )
@@ -282,6 +283,7 @@ async def stock_in(
         total_unit_cost=total_cost,
         min_price=payload.min_price,
         purchased_at=payload.purchased_at or date.today(),
+        supplier_name=(payload.supplier_name or "").strip() or None,
         added_by_user_id=user_id,
     )
     db.add(batch)

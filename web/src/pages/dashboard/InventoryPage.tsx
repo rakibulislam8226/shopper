@@ -9,6 +9,7 @@ import {
   useStockOut,
 } from '@api/inventory';
 import { useProducts } from '@api/products';
+import { usePurchaseReturns, useReturnToSupplier } from '@api/purchases';
 import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
 import { Button } from '@components/ui/Button';
@@ -53,7 +54,13 @@ const MOVEMENT_TYPE_OPTIONS: SelectOption<InventoryMovementType | typeof ALL>[] 
   })),
 ];
 
-type Tab = 'batches' | 'movements';
+type Tab = 'batches' | 'movements' | 'returns';
+
+const TAB_LABELS: Record<Tab, string> = {
+  batches: 'Batches',
+  movements: 'Movements',
+  returns: 'Supplier returns',
+};
 
 export function InventoryPage() {
   const activeShopUid = useAuthStore((state) => state.activeShopUid);
@@ -91,6 +98,7 @@ function InventorySection({ shopUid }: { shopUid: string }) {
   const [showStockIn, setShowStockIn] = useState(false);
   const [showStockOut, setShowStockOut] = useState(false);
   const [adjusting, setAdjusting] = useState<InventoryBatch | null>(null);
+  const [returning, setReturning] = useState<InventoryBatch | null>(null);
 
   const { options: productOptions } = useProductOptions(shopUid, 'all');
   // The batches query is cheap and always carries viewer_role, so it decides
@@ -105,7 +113,10 @@ function InventorySection({ shopUid }: { shopUid: string }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex rounded-lg border border-edge-strong bg-inset p-1">
-          {(['batches', 'movements'] as const).map((value) => (
+          {(canManage
+            ? (['batches', 'movements', 'returns'] as const)
+            : (['batches', 'movements'] as const)
+          ).map((value) => (
             <button
               key={value}
               type="button"
@@ -117,7 +128,7 @@ function InventorySection({ shopUid }: { shopUid: string }) {
                   : 'text-text-muted hover:text-text-secondary',
               )}
             >
-              {value === 'batches' ? 'Batches' : 'Movements'}
+              {TAB_LABELS[value]}
             </button>
           ))}
         </div>
@@ -150,10 +161,17 @@ function InventorySection({ shopUid }: { shopUid: string }) {
           productUid={productUid}
           canManage={canManage}
           onAdjust={setAdjusting}
+          onReturn={setReturning}
         />
-      ) : (
+      ) : tab === 'movements' ? (
         <MovementsPanel
           key={`movements-${productFilter}`}
+          shopUid={shopUid}
+          productUid={productUid}
+        />
+      ) : (
+        <SupplierReturnsPanel
+          key={`returns-${productFilter}`}
           shopUid={shopUid}
           productUid={productUid}
         />
@@ -185,6 +203,21 @@ function InventorySection({ shopUid }: { shopUid: string }) {
           <AdjustBatchForm shopUid={shopUid} batch={adjusting} onDone={() => setAdjusting(null)} />
         )}
       </Modal>
+
+      <Modal
+        open={returning !== null}
+        onClose={() => setReturning(null)}
+        title="Return to supplier"
+        size="md"
+      >
+        {returning && (
+          <SupplierReturnForm
+            shopUid={shopUid}
+            batch={returning}
+            onDone={() => setReturning(null)}
+          />
+        )}
+      </Modal>
     </div>
   );
 }
@@ -194,11 +227,13 @@ function BatchesPanel({
   productUid,
   canManage,
   onAdjust,
+  onReturn,
 }: {
   shopUid: string;
   productUid?: string;
   canManage: boolean;
   onAdjust: (batch: InventoryBatch) => void;
+  onReturn: (batch: InventoryBatch) => void;
 }) {
   const [status, setStatus] = useState<BatchStatusFilter>('open');
   const [page, setPage] = useState(1);
@@ -245,7 +280,7 @@ function BatchesPanel({
                   {showCost && <th className="px-4 py-3 font-medium">Unit cost</th>}
                   {showCost && <th className="px-4 py-3 font-medium">Total cost</th>}
                   <th className="px-4 py-3 font-medium">Min. price</th>
-                  <th className="px-4 py-3 font-medium">Date</th>
+                  <th className="px-4 py-3 font-medium">Bought</th>
                   {canManage && (
                     <th className="px-4 py-3 font-medium">
                       <span className="sr-only">Actions</span>
@@ -288,13 +323,23 @@ function BatchesPanel({
                         {batch.min_price ? formatCurrency(batch.min_price) : '—'}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
-                        {formatDate(batch.purchased_at)}
+                        <p>{formatDate(batch.purchased_at)}</p>
+                        {batch.supplier_name && (
+                          <p className="text-xs text-text-muted">{batch.supplier_name}</p>
+                        )}
                       </td>
                       {canManage && (
                         <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <Button variant="secondary" size="sm" onClick={() => onAdjust(batch)}>
-                            Adjust
-                          </Button>
+                          <div className="flex justify-end gap-2">
+                            <Button variant="secondary" size="sm" onClick={() => onAdjust(batch)}>
+                              Adjust
+                            </Button>
+                            {!depleted && (
+                              <Button variant="secondary" size="sm" onClick={() => onReturn(batch)}>
+                                Return
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       )}
                     </tr>
@@ -424,6 +469,7 @@ function StockInForm({
   const [minPrice, setMinPrice] = useState('');
   const [purchasedAt, setPurchasedAt] = useState(todayIsoDate());
   const [note, setNote] = useState('');
+  const [supplierName, setSupplierName] = useState('');
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -436,6 +482,7 @@ function StockInForm({
         carry_cost: carryCost || undefined,
         min_price: minPrice || undefined,
         purchased_at: purchasedAt || undefined,
+        supplier_name: supplierName.trim() || undefined,
         note: note || undefined,
       },
       { onSuccess: (response) => response.status && onDone() },
@@ -503,8 +550,16 @@ function StockInForm({
           />
           <FieldError message={fieldErrors.purchased_at} />
         </label>
-        <TextField label="Note" value={note} onChange={setNote} error={fieldErrors.note} />
+        <TextField
+          label="Supplier"
+          value={supplierName}
+          onChange={setSupplierName}
+          error={fieldErrors.supplier_name}
+          placeholder="Optional — who you bought from"
+        />
       </div>
+
+      <TextField label="Note" value={note} onChange={setNote} error={fieldErrors.note} />
 
       <Button
         type="submit"
@@ -672,6 +727,156 @@ function AdjustBatchForm({
         className="mt-1 self-end"
       >
         Save adjustment
+      </Button>
+    </form>
+  );
+}
+
+function SupplierReturnsPanel({ shopUid, productUid }: { shopUid: string; productUid?: string }) {
+  const [page, setPage] = useState(1);
+  const { data, isLoading, isError } = usePurchaseReturns(shopUid, {
+    productUid,
+    page,
+    limit: PAGE_SIZE,
+  });
+
+  if (isError) return <p className="text-sm text-rose-400">Unable to load supplier returns.</p>;
+  if (isLoading && !data) return <p className="text-sm text-text-muted">Loading returns…</p>;
+  if (!data || data.returns.length === 0) {
+    return (
+      <EmptySection
+        title="No supplier returns"
+        description="Use Return on a batch to send stock back to the supplier."
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-text-muted">
+        {data.meta.total} {data.meta.total === 1 ? 'return' : 'returns'} ·{' '}
+        <span className="font-medium text-text-secondary">
+          {formatCurrency(data.total_refunded)}
+        </span>{' '}
+        refunded by suppliers
+      </p>
+      <div className="overflow-x-auto rounded-2xl border border-edge-strong bg-card">
+        <table className="w-full min-w-200 text-left text-sm">
+          <thead>
+            <tr className="border-b border-edge-strong text-xs text-text-muted">
+              <th className="px-4 py-3 font-medium">When</th>
+              <th className="px-4 py-3 font-medium">Product</th>
+              <th className="px-4 py-3 font-medium">Supplier</th>
+              <th className="px-4 py-3 font-medium">Qty</th>
+              <th className="px-4 py-3 font-medium">Refund</th>
+              <th className="px-4 py-3 font-medium">Reason</th>
+              <th className="px-4 py-3 font-medium">By</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.returns.map((item) => (
+              <tr key={item.uid} className="border-b border-edge-strong last:border-0">
+                <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
+                  {formatDateTime(item.returned_at)}
+                </td>
+                <td className="px-4 py-3">
+                  <p className="font-medium text-text-secondary">{item.product.name}</p>
+                  <p className="text-xs text-text-muted">
+                    Batch of {formatDate(item.batch_purchased_at)}
+                  </p>
+                </td>
+                <td className="px-4 py-3 text-text-secondary">{item.supplier_name ?? '—'}</td>
+                <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
+                  {item.quantity} {item.product.unit}
+                </td>
+                <td className="px-4 py-3 font-medium whitespace-nowrap text-text-primary">
+                  {formatCurrency(item.refund_amount)}
+                </td>
+                <td
+                  className="max-w-64 truncate px-4 py-3 text-text-muted"
+                  title={item.reason ?? ''}
+                >
+                  {item.reason ?? '—'}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
+                  {item.processed_by_name}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Pagination meta={data.meta} onPageChange={setPage} />
+    </div>
+  );
+}
+
+function SupplierReturnForm({
+  shopUid,
+  batch,
+  onDone,
+}: {
+  shopUid: string;
+  batch: InventoryBatch;
+  onDone: () => void;
+}) {
+  const returnToSupplier = useReturnToSupplier();
+  const fieldErrors = toFieldErrors(returnToSupplier.error);
+  const [quantity, setQuantity] = useState('');
+  const [refund, setRefund] = useState('');
+  const [reason, setReason] = useState('');
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    returnToSupplier.mutate(
+      {
+        shopUid,
+        batch_uid: batch.uid,
+        quantity,
+        refund_amount: refund || undefined,
+        reason: reason.trim() || undefined,
+      },
+      { onSuccess: (response) => response.status && onDone() },
+    );
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <div className="rounded-lg border border-edge-strong bg-inset px-4 py-3 text-sm">
+        <p className="font-medium text-text-secondary">{batch.product.name}</p>
+        <p className="text-text-muted">
+          Batch of {formatDate(batch.purchased_at)}
+          {batch.supplier_name ? ` from ${batch.supplier_name}` : ''} · {batch.remaining_quantity}{' '}
+          {batch.product.unit} on hand
+          {batch.unit_cost ? ` · bought at ${formatCurrency(batch.unit_cost)}` : ''}
+        </p>
+      </div>
+      <NumberField
+        label="Quantity to return"
+        required
+        value={quantity}
+        onChange={setQuantity}
+        error={fieldErrors.quantity}
+        min="0.01"
+        max={batch.remaining_quantity}
+      />
+      <NumberField
+        label="Refund from supplier"
+        hint="Leave blank to record the full cost of these units, freight share included. It can't be more than that."
+        value={refund}
+        onChange={setRefund}
+        error={fieldErrors.refund_amount}
+      />
+      <TextField label="Reason" value={reason} onChange={setReason} error={fieldErrors.reason} />
+      <Button
+        type="submit"
+        size="lg"
+        variant="danger"
+        isLoading={returnToSupplier.isPending}
+        loadingText="Saving…"
+        className="mt-1 self-end"
+      >
+        Return stock
       </Button>
     </form>
   );

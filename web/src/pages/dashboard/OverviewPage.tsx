@@ -147,6 +147,18 @@ function OverviewSection({ shopUid, days }: { shopUid: string; days: number }) {
 
         <Panel title="Shop snapshot">
           <dl className="space-y-3 text-sm">
+            {data.totals.expenses !== null && (
+              <SnapshotRow
+                label={`Expenses ${periodLabel}`}
+                value={formatCurrency(data.totals.expenses)}
+              />
+            )}
+            {data.totals.net_profit !== null && (
+              <SnapshotRow
+                label="Net profit (after expenses)"
+                value={formatCurrency(data.totals.net_profit)}
+              />
+            )}
             {data.inventory_value !== null && (
               <SnapshotRow
                 label="Stock value (at cost)"

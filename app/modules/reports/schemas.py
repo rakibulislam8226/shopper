@@ -15,7 +15,8 @@ class PeriodTotals(BaseModel):
     """Sales in the period. Refunds count against the day the sale was made,
     matching the Sales page totals.
 
-    ``cost_of_goods``/``gross_profit`` are ``None`` for a salesman.
+    ``cost_of_goods``/``gross_profit``/``expenses``/``net_profit`` are ``None``
+    for a salesman.
     """
 
     sales_count: int
@@ -25,6 +26,9 @@ class PeriodTotals(BaseModel):
     net_amount: Decimal
     cost_of_goods: Decimal | None
     gross_profit: Decimal | None
+    # Expenses dated inside the period, and gross profit minus them.
+    expenses: Decimal | None
+    net_profit: Decimal | None
 
 
 class DailyPoint(BaseModel):

@@ -15,6 +15,7 @@ export const ROUTES = {
     products: '/dashboard/products',
     inventory: '/dashboard/inventory',
     sales: '/dashboard/sales',
+    expenses: '/dashboard/expenses',
     employees: '/dashboard/employees',
     organizations: '/dashboard/organizations',
     audit: '/dashboard/audit',

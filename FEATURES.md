@@ -36,7 +36,6 @@ _Last updated: 2026-12-10._
 - ✅ Movement ledger: every change logged with type, signed quantity, balance after, note, who
 - ✅ Owner/manager can change stock; staff can view batches and movements, but not costs
 - ✅ Sales and sale returns move stock automatically
-- ⏳ Purchase-return entries — come with Purchases
 
 ## Sales
 - ✅ Checkout with a cart: several products in one all-or-nothing sale, optional customer name
@@ -56,6 +55,21 @@ _Last updated: 2026-12-10._
 - ⏳ Per-product low-stock level — threshold is a fixed 5 units for now (a per-product setting needs a schema change)
 - ⏳ Downloadable reports (CSV/PDF), custom date ranges
 
+## Purchases
+- ✅ Stock in records the supplier name (optional) on each batch
+- ✅ Return stock to the supplier from a specific batch; refund defaults to what those units cost (freight share included) and can't exceed it
+- ✅ Supplier returns list with total refunded; returned stock leaves inventory and shows in the movement log
+- ✅ Owner/manager only
+- ⏳ Supplier directory (contacts, dues/payables) — supplier is free text for now
+- ⏳ Purchase orders / bills grouping several products — each stock-in is still one batch
+
+## Expenses
+- ✅ Categories (search or create inline), add / edit / delete expenses (delete is soft — removed from totals, record kept)
+- ✅ Optional link to a staff member for salary or advance payments
+- ✅ Filters: this month / last 30 days / last month / all time, by category; total and per-category share
+- ✅ Dashboard shows expenses and net profit (gross profit − expenses) for the chosen period
+- ✅ Owner/manager only; staff see an "owner or manager only" notice
+
 ## Platform Admin (superuser)
 - ✅ Separate admin interface (`/admin`) with its own unlisted login URL
 - ✅ Review & manage every organization: approve / reject / suspend / reactivate / remove
@@ -64,8 +78,6 @@ _Last updated: 2026-12-10._
 - ⏳ Web UI to promote a user to superuser — currently CLI-only (`app/cli/superadmin.py`)
 
 ## Not Started (business decision needed on priority)
-- ⏳ **Purchases** — buying stock from suppliers, purchase returns.
-- ⏳ **Expenses** — shop expense tracking.
 - ⏳ **Audit log** — who did what, when (schema exists, nothing reads/writes it yet).
 
 ## Recommended, not yet requested
@@ -73,4 +85,4 @@ _Last updated: 2026-12-10._
 - ⏳ Automated tests on the frontend — backend has tests, frontend has none yet.
 
 ## My suggested order
-1. ~~Inventory~~ ✅ → 2. ~~Sales~~ ✅ → 3. ~~Reports/Overview numbers~~ ✅ → 4. Purchases & Expenses → 5. Audit log → 6. Real SMS provider → 7. Invite-by-link for staff → 8. Multi-shop switch UI → 9. S3 storage
+1. ~~Inventory~~ ✅ → 2. ~~Sales~~ ✅ → 3. ~~Reports/Overview numbers~~ ✅ → 4. ~~Purchases & Expenses~~ ✅ → 5. Audit log → 6. Real SMS provider → 7. Invite-by-link for staff → 8. Multi-shop switch UI → 9. S3 storage

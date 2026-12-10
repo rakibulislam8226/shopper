@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppError
 from app.db.enums import MembershipRole
+from app.modules.expenses.repository import total_between as expenses_between
 from app.modules.memberships.repository import get_active_membership
 from app.modules.reports import repository as repo
 from app.modules.reports.schemas import (
@@ -118,6 +119,13 @@ async def overview(
     )
     stock_value = None if is_salesman else _money(await repo.inventory_value(db, shop_id=shop.id))
     staff = await repo.active_staff_count(db, shop_id=shop.id)
+    expenses = (
+        None
+        if is_salesman
+        else await expenses_between(
+            db, shop_id=shop.id, start=window.start_date, end=window.end_date
+        )
+    )
 
     return OverviewResponse(
         viewer_role=membership.role,
@@ -132,6 +140,8 @@ async def overview(
             net_amount=_money(net),
             cost_of_goods=None if is_salesman else _money(cogs),
             gross_profit=None if is_salesman else _money(net - cogs),
+            expenses=None if expenses is None else _money(expenses),
+            net_profit=None if expenses is None else _money(net - cogs - expenses),
         ),
         daily=[
             DailyPoint(

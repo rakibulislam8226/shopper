@@ -42,6 +42,7 @@ class InventoryBatchPublic(BaseModel):
     carry_cost: Decimal | None
     total_cost: Decimal | None
     min_price: Decimal | None
+    supplier_name: str | None
     purchased_at: date
     created_at: datetime
 
@@ -77,6 +78,7 @@ class StockInRequest(BaseModel):
     carry_cost: Decimal = Field(default=Decimal("0"), ge=0, le=_MAX_MONEY, decimal_places=2)
     min_price: Decimal | None = Field(default=None, ge=0, le=_MAX_MONEY, decimal_places=2)
     purchased_at: date | None = None
+    supplier_name: str | None = Field(default=None, max_length=255)
     note: str | None = Field(default=None, max_length=500)
 
     @field_validator("purchased_at")

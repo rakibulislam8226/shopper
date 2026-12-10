@@ -75,6 +75,9 @@ class InventoryBatch(BaseModel):
     min_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
 
     purchased_at: Mapped[date] = mapped_column(Date, nullable=False)
+    # Free text — who this lot was bought from. Optional; there is no
+    # supplier table yet.
+    supplier_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     added_by_user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False

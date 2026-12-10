@@ -23,6 +23,7 @@ export interface InventoryBatch {
   carry_cost: string | null;
   total_cost: string | null;
   min_price: string | null;
+  supplier_name: string | null;
   purchased_at: string;
   created_at: string;
 }
@@ -134,6 +135,7 @@ export interface StockInPayload {
   carry_cost?: string;
   min_price?: string;
   purchased_at?: string;
+  supplier_name?: string;
   note?: string;
 }
 
