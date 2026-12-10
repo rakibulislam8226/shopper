@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import AppError
 from app.core.logging import get_logger
 from app.db.enums import InventoryMovementType, MembershipRole
+from app.modules.audit.service import record_audit
 from app.modules.inventory.models import InventoryBatch, InventoryMovementLog
 from app.modules.inventory.repository import (
     BatchStatusFilter,
@@ -298,6 +299,23 @@ async def stock_in(
         user_id=user_id,
     )
     product.stock_quantity = new_stock
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="inventory.stock_in",
+        entity_type="InventoryBatch",
+        entity_id=batch.id,
+        after={
+            "product": product.name,
+            "quantity": payload.quantity,
+            "unit": product.unit,
+            "unit_cost": payload.unit_cost,
+            "carry_cost": payload.carry_cost,
+            "supplier": batch.supplier_name,
+            "purchased_at": batch.purchased_at,
+        },
+    )
     await db.commit()
     await db.refresh(batch)
 
@@ -354,6 +372,22 @@ async def adjust_batch(
         note=payload.note,
         user_id=user_id,
     )
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="inventory.batch_adjusted",
+        entity_type="InventoryBatch",
+        entity_id=batch.id,
+        before={"product": product.name, "remaining": new_remaining - change},
+        after={
+            "product": product.name,
+            "remaining": new_remaining,
+            "change": change,
+            "unit": product.unit,
+            "note": payload.note,
+        },
+    )
     await db.commit()
     await db.refresh(batch)
 
@@ -404,6 +438,21 @@ async def stock_out(
         movements.append((movement, batch))
 
     product.stock_quantity = product.stock_quantity - payload.quantity
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="inventory.stock_out",
+        entity_type="Product",
+        entity_id=product.id,
+        after={
+            "product": product.name,
+            "quantity": payload.quantity,
+            "unit": product.unit,
+            "note": payload.note,
+            "batches": len(allocations),
+        },
+    )
     await db.commit()
     for movement, _batch in movements:
         await db.refresh(movement)

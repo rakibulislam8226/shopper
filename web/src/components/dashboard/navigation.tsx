@@ -72,7 +72,7 @@ export const NAV_SECTIONS: { heading: string; items: NavItem[] }[] = [
         icon: paths.building,
         badge: 'Soon',
       },
-      { label: 'Audit log', path: '/dashboard/audit', icon: paths.scroll, badge: 'Soon' },
+      { label: 'Audit log', path: '/dashboard/audit', icon: paths.scroll },
     ],
   },
   {

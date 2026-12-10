@@ -23,6 +23,7 @@ from app.modules.admin.schemas import (
     RejectShopRequest,
     ShopStatusCounts,
 )
+from app.modules.audit.service import record_audit
 from app.modules.memberships.repository import (
     get_total_sales_by_user,
     get_user_organizations,
@@ -60,6 +61,32 @@ async def _get_shop_or_404(db: AsyncSession, shop_uid: UUID) -> Shop:
     if shop is None:
         raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
     return shop
+
+
+def _audit_shop_status(
+    db: AsyncSession,
+    *,
+    shop: Shop,
+    actor_user_id: int,
+    action: str,
+    before: ShopStatus,
+    reason: str | None = None,
+) -> None:
+    """Platform-admin action on a shop — logged against that shop so its
+    owner can see who approved, suspended or removed it."""
+    after: dict[str, object] = {"status": shop.status}
+    if reason:
+        after["reason"] = reason
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=actor_user_id,
+        action=action,
+        entity_type="Shop",
+        entity_id=shop.id,
+        before={"status": before},
+        after=after,
+    )
 
 
 def _user_summary(user: User, organizations: list[tuple[Shop, MembershipRole]]) -> AdminUserSummary:
@@ -114,8 +141,16 @@ async def approve_shop(db: AsyncSession, *, shop_uid: UUID, reviewed_by_user_id:
     if shop.status not in (ShopStatus.PENDING, ShopStatus.REJECTED):
         raise AppError(_NOT_PENDING_OR_REJECTED, status_code=status.HTTP_409_CONFLICT)
 
+    previous_status = shop.status
     shop.status = ShopStatus.ACTIVE
     shop.rejection_reason = None
+    _audit_shop_status(
+        db,
+        shop=shop,
+        actor_user_id=reviewed_by_user_id,
+        action="shop.approved",
+        before=previous_status,
+    )
     await db.commit()
     await db.refresh(shop)
 
@@ -130,8 +165,17 @@ async def reject_shop(
     if shop.status != ShopStatus.PENDING:
         raise AppError(_NOT_PENDING, status_code=status.HTTP_409_CONFLICT)
 
+    previous_status = shop.status
     shop.status = ShopStatus.REJECTED
     shop.rejection_reason = payload.reason
+    _audit_shop_status(
+        db,
+        shop=shop,
+        actor_user_id=reviewed_by_user_id,
+        action="shop.rejected",
+        before=previous_status,
+        reason=payload.reason,
+    )
     await db.commit()
     await db.refresh(shop)
 
@@ -149,7 +193,15 @@ async def suspend_shop(db: AsyncSession, *, shop_uid: UUID, reviewed_by_user_id:
     if shop.status != ShopStatus.ACTIVE:
         raise AppError(_NOT_ACTIVE, status_code=status.HTTP_409_CONFLICT)
 
+    previous_status = shop.status
     shop.status = ShopStatus.SUSPENDED
+    _audit_shop_status(
+        db,
+        shop=shop,
+        actor_user_id=reviewed_by_user_id,
+        action="shop.suspended",
+        before=previous_status,
+    )
     await db.commit()
     await db.refresh(shop)
 
@@ -164,7 +216,15 @@ async def reactivate_shop(
     if shop.status != ShopStatus.SUSPENDED:
         raise AppError(_NOT_SUSPENDED, status_code=status.HTTP_409_CONFLICT)
 
+    previous_status = shop.status
     shop.status = ShopStatus.ACTIVE
+    _audit_shop_status(
+        db,
+        shop=shop,
+        actor_user_id=reviewed_by_user_id,
+        action="shop.reactivated",
+        before=previous_status,
+    )
     await db.commit()
     await db.refresh(shop)
 
@@ -178,7 +238,15 @@ async def remove_shop(db: AsyncSession, *, shop_uid: UUID, reviewed_by_user_id: 
     if shop.status == ShopStatus.REMOVED:
         raise AppError(_ALREADY_REMOVED, status_code=status.HTTP_409_CONFLICT)
 
+    previous_status = shop.status
     shop.status = ShopStatus.REMOVED
+    _audit_shop_status(
+        db,
+        shop=shop,
+        actor_user_id=reviewed_by_user_id,
+        action="shop.removed",
+        before=previous_status,
+    )
     await db.commit()
     await db.refresh(shop)
 
@@ -217,7 +285,20 @@ async def set_user_active(
     if not active and user.id == actor_user_id:
         raise AppError(_CANNOT_DEACTIVATE_SELF, status_code=status.HTTP_403_FORBIDDEN)
 
+    was_active = user.is_active
     user.is_active = active
+    if was_active != active:
+        # Platform-level: belongs to no shop.
+        record_audit(
+            db,
+            shop_id=None,
+            actor_user_id=actor_user_id,
+            action="user.activated" if active else "user.deactivated",
+            entity_type="User",
+            entity_id=user.id,
+            before={"name": user.name, "is_active": was_active},
+            after={"name": user.name, "is_active": active},
+        )
     await db.commit()
     await db.refresh(user)
 

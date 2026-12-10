@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import AppError
 from app.core.logging import get_logger
 from app.core.storage import save_upload
+from app.modules.audit.service import changed_fields, record_audit
 from app.modules.memberships.models import ShopMembership
 from app.modules.memberships.repository import get_active_membership
 from app.modules.memberships.service import require_shop_manager
@@ -46,6 +47,18 @@ _PRODUCT_NOT_FOUND = "Product not found"
 _CATEGORY_NOT_FOUND = "Category not found"
 _CATEGORY_EXISTS = "A category with this name already exists"
 _SKU_EXISTS = "A product with this SKU already exists"
+
+
+def _audit_state(product: Product, category: ProductCategory | None) -> dict[str, object]:
+    return {
+        "name": product.name,
+        "sku": product.sku,
+        "unit": product.unit,
+        "description": product.description,
+        "min_price": product.min_price,
+        "category": category.name if category else None,
+        "is_active": product.is_active,
+    }
 
 
 async def _require_member(
@@ -121,6 +134,16 @@ async def create_category(
 
     category = ProductCategory(shop_id=shop.id, name=payload.name)
     db.add(category)
+    await db.flush()
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="product.category_created",
+        entity_type="ProductCategory",
+        entity_id=category.id,
+        after={"name": category.name},
+    )
     await db.commit()
     await db.refresh(category)
 
@@ -194,6 +217,16 @@ async def create_product(
         created_by_user_id=user_id,
     )
     db.add(product)
+    await db.flush()
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="product.created",
+        entity_type="Product",
+        entity_id=product.id,
+        after=_audit_state(product, category),
+    )
     await db.commit()
     await db.refresh(product)
 
@@ -211,6 +244,7 @@ async def update_product(
 ) -> ProductPublic:
     shop, _membership = await require_shop_manager(db, shop_uid=shop_uid, user_id=user_id)
     product, category = await _get_product_or_404(db, shop_id=shop.id, product_uid=product_uid)
+    before = _audit_state(product, category)
 
     updates = payload.model_dump(exclude_unset=True, exclude={"category_uid"})
     sku_changed = updates.get("sku") and updates["sku"] != product.sku
@@ -224,6 +258,18 @@ async def update_product(
         category = await _resolve_category(db, shop_id=shop.id, category_uid=payload.category_uid)
         product.category_id = category.id if category else None
 
+    old, new = changed_fields(before, _audit_state(product, category))
+    if new:
+        record_audit(
+            db,
+            shop_id=shop.id,
+            actor_user_id=user_id,
+            action="product.updated",
+            entity_type="Product",
+            entity_id=product.id,
+            before={"name": before["name"], **old},
+            after={"name": product.name, **new},
+        )
     await db.commit()
     await db.refresh(product)
 
@@ -242,7 +288,19 @@ async def set_product_active(
     shop, _membership = await require_shop_manager(db, shop_uid=shop_uid, user_id=user_id)
     product, category = await _get_product_or_404(db, shop_id=shop.id, product_uid=product_uid)
 
+    was_active = product.is_active
     product.is_active = active
+    if was_active != active:
+        record_audit(
+            db,
+            shop_id=shop.id,
+            actor_user_id=user_id,
+            action="product.activated" if active else "product.deactivated",
+            entity_type="Product",
+            entity_id=product.id,
+            before={"name": product.name, "is_active": was_active},
+            after={"name": product.name, "is_active": active},
+        )
     await db.commit()
     await db.refresh(product)
 
@@ -262,6 +320,15 @@ async def upload_product_image(
     product, category = await _get_product_or_404(db, shop_id=shop.id, product_uid=product_uid)
 
     product.image = await save_upload(file, subdir=f"shops/{shop.uid}/products/{product.uid}")
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="product.image_updated",
+        entity_type="Product",
+        entity_id=product.id,
+        after={"name": product.name},
+    )
     await db.commit()
     await db.refresh(product)
 

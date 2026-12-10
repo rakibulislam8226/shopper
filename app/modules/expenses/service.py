@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppError
 from app.core.logging import get_logger
+from app.modules.audit.service import changed_fields, record_audit
 from app.modules.expenses import repository as repo
 from app.modules.expenses.models import ExpenseCategory, ShopExpense
 from app.modules.expenses.schemas import (
@@ -43,6 +44,18 @@ _EXPENSE_NOT_FOUND = "Expense not found"
 _STAFF_NOT_FOUND = "That person isn't a member of this shop"
 _BAD_RANGE = "Start date must be on or before end date"
 _CENT = Decimal("0.01")
+
+
+async def _audit_state(db: AsyncSession, expense: ShopExpense) -> dict[str, object]:
+    category = await db.get(ExpenseCategory, expense.expense_category_id)
+    staff = await db.get(User, expense.staff_id) if expense.staff_id else None
+    return {
+        "category": category.name if category else None,
+        "amount": expense.amount,
+        "date": expense.expense_date,
+        "description": expense.description,
+        "paid_to": staff.name if staff else None,
+    }
 
 
 def _public(row: repo.ExpenseRow) -> ExpensePublic:
@@ -107,6 +120,16 @@ async def create_category(
 
     category = ExpenseCategory(shop_id=shop.id, name=name)
     db.add(category)
+    await db.flush()
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="expense.category_created",
+        entity_type="ExpenseCategory",
+        entity_id=category.id,
+        after={"name": name},
+    )
     await db.commit()
     await db.refresh(category)
     logger.info("expense_category_created", shop_uid=str(shop.uid), name=name)
@@ -172,6 +195,16 @@ async def create_expense(
         expense_date=payload.expense_date,
     )
     db.add(expense)
+    await db.flush()
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="expense.created",
+        entity_type="ShopExpense",
+        entity_id=expense.id,
+        after=await _audit_state(db, expense),
+    )
     await db.commit()
     await db.refresh(expense)
 
@@ -193,6 +226,7 @@ async def update_expense(
         raise AppError(_EXPENSE_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
 
     sent = payload.model_fields_set
+    before = await _audit_state(db, expense)
     if "category_uid" in sent and payload.category_uid is not None:
         expense.expense_category_id = (
             await _resolve_category(db, shop_id=shop.id, uid=payload.category_uid)
@@ -207,6 +241,18 @@ async def update_expense(
         staff = await _resolve_staff(db, shop_id=shop.id, uid=payload.staff_uid)
         expense.staff_id = staff.id if staff else None
 
+    old, new = changed_fields(before, await _audit_state(db, expense))
+    if new:
+        record_audit(
+            db,
+            shop_id=shop.id,
+            actor_user_id=user_id,
+            action="expense.updated",
+            entity_type="ShopExpense",
+            entity_id=expense.id,
+            before=old,
+            after=new,
+        )
     await db.commit()
     await db.refresh(expense)
     logger.info(
@@ -223,6 +269,15 @@ async def delete_expense(
     if expense is None:
         raise AppError(_EXPENSE_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
 
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="expense.deleted",
+        entity_type="ShopExpense",
+        entity_id=expense.id,
+        before=await _audit_state(db, expense),
+    )
     expense.deleted_at = datetime.now(UTC)
     await db.commit()
     logger.info("expense_deleted", shop_uid=str(shop.uid), expense_uid=str(expense.uid))

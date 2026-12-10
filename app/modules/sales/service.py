@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import AppError
 from app.core.logging import get_logger
 from app.db.enums import InventoryMovementType, MembershipRole
+from app.modules.audit.service import record_audit
 from app.modules.inventory.models import InventoryBatch
 from app.modules.inventory.repository import (
     lock_batch,
@@ -136,6 +137,7 @@ async def checkout(
     items = sorted(payload.items, key=lambda item: str(item.product_uid))
     created: list[tuple[SaleTransaction, Product]] = []
     batch_by_sale: dict[int, InventoryBatch] = {}
+    lines: list[dict[str, object]] = []
 
     for item in items:
         product = await lock_product(db, shop_id=shop.id, uid=item.product_uid)
@@ -208,7 +210,28 @@ async def checkout(
             batch_by_sale[sale.id] = batch
 
         product.stock_quantity = product.stock_quantity - item.quantity
+        lines.append(
+            {
+                "product": product.name,
+                "quantity": item.quantity,
+                "unit": product.unit,
+                "unit_price": item.unit_price,
+            }
+        )
 
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="sale.recorded",
+        entity_type="SaleTransaction",
+        entity_id=created[0][0].id,
+        after={
+            "customer": sold_for,
+            "items": lines,
+            "total": sum((sale.total_amount for sale, _ in created), Decimal("0")),
+        },
+    )
     await db.commit()
 
     # The caller was authenticated as this user moments ago.
@@ -353,6 +376,21 @@ async def return_sale(
         user_id=user_id,
         reference_type=_RETURN_REFERENCE,
         reference_id=sale_return.id,
+    )
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="sale.returned",
+        entity_type="SaleTransaction",
+        entity_id=sale.id,
+        after={
+            "product": product.name,
+            "quantity": payload.quantity,
+            "unit": product.unit,
+            "refund": refund,
+            "reason": payload.reason,
+        },
     )
     await db.commit()
     await db.refresh(sale_return)

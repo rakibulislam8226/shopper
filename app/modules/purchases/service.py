@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import AppError
 from app.core.logging import get_logger
 from app.db.enums import InventoryMovementType
+from app.modules.audit.service import record_audit
 from app.modules.inventory.models import InventoryBatch
 from app.modules.inventory.repository import get_batch_by_uid, lock_batch, lock_product_by_id
 from app.modules.inventory.service import record_movement
@@ -122,6 +123,22 @@ async def return_to_supplier(
         user_id=user_id,
         reference_type=_REFERENCE,
         reference_id=item.id,
+    )
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="purchase.returned",
+        entity_type="PurchaseReturn",
+        entity_id=item.id,
+        after={
+            "product": product.name,
+            "quantity": payload.quantity,
+            "unit": product.unit,
+            "refund": refund,
+            "supplier": batch.supplier_name,
+            "reason": payload.reason,
+        },
     )
     await db.commit()
     await db.refresh(item)

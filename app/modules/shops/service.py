@@ -14,6 +14,7 @@ from app.core.logging import get_logger
 from app.core.security import hash_password, verify_password
 from app.core.storage import save_upload
 from app.db.enums import MembershipRole, ShopDocumentType
+from app.modules.audit.service import changed_fields, record_audit
 from app.modules.memberships.models import ShopMembership
 from app.modules.memberships.repository import get_active_membership
 from app.modules.shops.models import Shop, ShopDocument
@@ -251,6 +252,16 @@ async def upload_document(
         file=file,
         uploaded_by_user_id=uploaded_by_user_id,
     )
+    await db.flush()
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=uploaded_by_user_id,
+        action="shop.document_uploaded",
+        entity_type="ShopDocument",
+        entity_id=document.id,
+        after={"document_type": document_type},
+    )
     await db.commit()
     await db.refresh(document)
 
@@ -272,7 +283,14 @@ async def upload_logo(
     shop = await require_shop_owner(db, shop_uid=shop_uid, user_id=user_id)
 
     shop.logo = await save_upload(file, subdir=f"shops/{shop.uid}/logo")
-
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=user_id,
+        action="shop.logo_updated",
+        entity_type="Shop",
+        entity_id=shop.id,
+    )
     await db.commit()
     await db.refresh(shop)
 
@@ -316,9 +334,22 @@ async def update_shop(
     shop = await require_shop_owner(db, shop_uid=shop_uid, user_id=user_id)
 
     updates = payload.model_dump(exclude_unset=True)
+    before = {field: getattr(shop, field) for field in updates}
     for field, value in updates.items():
         setattr(shop, field, value)
 
+    old, new = changed_fields(before, updates)
+    if new:
+        record_audit(
+            db,
+            shop_id=shop.id,
+            actor_user_id=user_id,
+            action="shop.profile_updated",
+            entity_type="Shop",
+            entity_id=shop.id,
+            before=old,
+            after=new,
+        )
     await db.commit()
     await db.refresh(shop)
 

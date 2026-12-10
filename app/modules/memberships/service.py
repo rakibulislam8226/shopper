@@ -15,6 +15,7 @@ from app.core.exceptions import AppError
 from app.core.logging import get_logger
 from app.core.security import hash_password
 from app.db.enums import MembershipRole, MembershipStatus
+from app.modules.audit.service import record_audit
 from app.modules.memberships.models import ShopMembership
 from app.modules.memberships.repository import (
     get_active_membership,
@@ -180,6 +181,16 @@ async def add_member(
         )
         db.add(membership)
 
+    await db.flush()
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=actor_user_id,
+        action="member.added",
+        entity_type="ShopMembership",
+        entity_id=membership.id,
+        after={"name": user.name, "role": payload.role, "new_account": created_new_account},
+    )
     await db.commit()
     await db.refresh(user)
     await db.refresh(membership)
@@ -224,7 +235,19 @@ async def update_member_role(
     if payload.role == MembershipRole.MANAGER and actor_membership.role != MembershipRole.OWNER:
         raise AppError(_ONLY_OWNER_ADDS_MANAGER, status_code=status.HTTP_403_FORBIDDEN)
 
+    previous_role = membership.role
     membership.role = payload.role
+    if previous_role != payload.role:
+        record_audit(
+            db,
+            shop_id=shop.id,
+            actor_user_id=actor_user_id,
+            action="member.role_changed",
+            entity_type="ShopMembership",
+            entity_id=membership.id,
+            before={"name": target_user.name, "role": previous_role},
+            after={"name": target_user.name, "role": payload.role},
+        )
     await db.commit()
     await db.refresh(target_user)
     await db.refresh(membership)
@@ -259,6 +282,15 @@ async def remove_member(
 
     membership.status = MembershipStatus.REMOVED
     membership.left_at = datetime.now(UTC)
+    record_audit(
+        db,
+        shop_id=shop.id,
+        actor_user_id=actor_user_id,
+        action="member.removed",
+        entity_type="ShopMembership",
+        entity_id=membership.id,
+        before={"name": target_user.name, "role": membership.role},
+    )
     await db.commit()
 
     logger.info(

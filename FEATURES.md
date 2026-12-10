@@ -70,6 +70,14 @@ _Last updated: 2026-12-10._
 - ✅ Dashboard shows expenses and net profit (gross profit − expenses) for the chosen period
 - ✅ Owner/manager only; staff see an "owner or manager only" notice
 
+## Audit log
+- ✅ Every change is recorded with who, what and when, saved in the same transaction (a failed action leaves no entry)
+- ✅ Covers products, inventory, sales and returns, supplier returns, expenses, staff changes, shop profile and documents, and admin status decisions on the shop
+- ✅ Before → after values for edits; only changed fields are shown
+- ✅ Filters: period (today / 7 / 30 days / all), area, person; paginated
+- ✅ Owner only; managers and salesmen see an "owner only" notice
+- ⏳ Platform-wide admin view: admin actions on user accounts are recorded but have no screen yet
+
 ## Platform Admin (superuser)
 - ✅ Separate admin interface (`/admin`) with its own unlisted login URL
 - ✅ Review & manage every organization: approve / reject / suspend / reactivate / remove
@@ -77,12 +85,9 @@ _Last updated: 2026-12-10._
 - ✅ Platform overview: shop counts by status, user counts
 - ⏳ Web UI to promote a user to superuser — currently CLI-only (`app/cli/superadmin.py`)
 
-## Not Started (business decision needed on priority)
-- ⏳ **Audit log** — who did what, when (schema exists, nothing reads/writes it yet).
-
 ## Recommended, not yet requested
 - ⏳ Real file storage (S3) — only local disk works today; fine for one server, not for scaling or multiple deployments.
 - ⏳ Automated tests on the frontend — backend has tests, frontend has none yet.
 
 ## My suggested order
-1. ~~Inventory~~ ✅ → 2. ~~Sales~~ ✅ → 3. ~~Reports/Overview numbers~~ ✅ → 4. ~~Purchases & Expenses~~ ✅ → 5. Audit log → 6. Real SMS provider → 7. Invite-by-link for staff → 8. Multi-shop switch UI → 9. S3 storage
+1. ~~Inventory~~ ✅ → 2. ~~Sales~~ ✅ → 3. ~~Reports/Overview numbers~~ ✅ → 4. ~~Purchases & Expenses~~ ✅ → 5. ~~Audit log~~ ✅ → 6. Real SMS provider → 7. Invite-by-link for staff → 8. Multi-shop switch UI → 9. S3 storage
