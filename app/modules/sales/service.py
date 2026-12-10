@@ -108,7 +108,7 @@ def _sale_public(row: SaleRow) -> SalePublic:
         quantity=row.sale.quantity,
         unit_price=row.sale.unit_price,
         total_amount=row.sale.total_amount,
-        returned_quantity=money(row.returned_quantity),
+        returned_quantity=row.returned_quantity,
         refunded_amount=money(row.refunded_amount),
         sold_for=row.sale.sold_for,
         sold_by_name=row.seller.name,
@@ -144,7 +144,7 @@ async def checkout(
             )
 
         batches = await lock_open_batches_fifo(db, shop_id=shop.id, product_id=product.id)
-        available = sum((b.remaining_quantity for b in batches), Decimal("0"))
+        available = sum(b.remaining_quantity for b in batches)
         if available < item.quantity:
             raise AppError(
                 _INSUFFICIENT_STOCK.format(
@@ -253,7 +253,7 @@ async def checkout(
                     product=product,
                     batch=batch_by_sale[sale.id],
                     seller=seller,
-                    returned_quantity=Decimal("0"),
+                    returned_quantity=0,
                     refunded_amount=Decimal("0"),
                 )
             )

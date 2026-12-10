@@ -8,13 +8,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-_MAX_QUANTITY = Decimal("1000000")
+_MAX_QUANTITY = 1_000_000
 _MAX_MONEY = Decimal("99999999.99")
 
 
 class PurchaseReturnRequest(BaseModel):
     batch_uid: UUID
-    quantity: Decimal = Field(gt=0, le=_MAX_QUANTITY, decimal_places=2)
+    quantity: int = Field(gt=0, le=_MAX_QUANTITY)
     # Omitted → the landed cost of the returned units.
     refund_amount: Decimal | None = Field(default=None, ge=0, le=_MAX_MONEY, decimal_places=2)
     reason: str | None = Field(default=None, max_length=500)
@@ -32,7 +32,7 @@ class PurchaseReturnPublic(BaseModel):
     batch_uid: UUID
     batch_purchased_at: date
     supplier_name: str | None
-    quantity: Decimal
+    quantity: int
     refund_amount: Decimal
     reason: str | None
     processed_by_name: str

@@ -12,9 +12,10 @@ export function NumberField({
   value,
   onChange,
   error,
-  min = '0',
+  min,
   max,
   placeholder,
+  integer = false,
 }: {
   label: string;
   required?: boolean;
@@ -25,6 +26,8 @@ export function NumberField({
   min?: string;
   max?: string;
   placeholder?: string;
+  /** Whole units only (stock quantities): no decimals, minimum 1 by default. */
+  integer?: boolean;
 }) {
   return (
     <label className="flex flex-col gap-1.5">
@@ -33,12 +36,15 @@ export function NumberField({
       </FieldLabel>
       <input
         type="number"
-        min={min}
+        inputMode={integer ? 'numeric' : 'decimal'}
+        min={min ?? (integer ? '1' : '0')}
         max={max}
-        step="0.01"
+        step={integer ? '1' : '0.01'}
         placeholder={placeholder}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) =>
+          onChange(integer ? event.target.value.replace(/\D/g, '') : event.target.value)
+        }
         required={required}
         className={INPUT_CLASSES}
       />

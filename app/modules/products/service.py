@@ -7,6 +7,7 @@ owner/manager-only, via `memberships.service.require_shop_manager`.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from fastapi import UploadFile, status
@@ -15,7 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import AppError
 from app.core.logging import get_logger
 from app.core.storage import save_upload
+from app.db.enums import InventoryMovementType
 from app.modules.audit.service import changed_fields, record_audit
+from app.modules.inventory.repository import stock_totals
 from app.modules.memberships.access import require_shop_member
 from app.modules.memberships.models import ShopMembership
 from app.modules.memberships.service import require_shop_manager
@@ -37,6 +40,7 @@ from app.modules.products.schemas import (
     ProductCategoryPublic,
     ProductPublic,
     ProductsListResponse,
+    ProductStock,
     UpdateProductRequest,
 )
 from app.modules.shops.models import Shop
@@ -91,7 +95,22 @@ async def _resolve_category(
     return category
 
 
-def _product_public(product: Product, category: ProductCategory | None) -> ProductPublic:
+def _product_stock(product: Product, totals: dict[InventoryMovementType, int]) -> ProductStock:
+    return ProductStock(
+        purchased=totals.get(InventoryMovementType.PURCHASE, 0),
+        sold=-totals.get(InventoryMovementType.SALE, 0),
+        customer_returned=totals.get(InventoryMovementType.SALE_RETURN, 0),
+        supplier_returned=-totals.get(InventoryMovementType.PURCHASE_RETURN, 0),
+        adjusted=totals.get(InventoryMovementType.ADJUSTMENT, 0),
+        current=product.stock_quantity,
+    )
+
+
+def _product_public(
+    product: Product,
+    category: ProductCategory | None,
+    totals: dict[InventoryMovementType, int] | None = None,
+) -> ProductPublic:
     return ProductPublic(
         uid=product.uid,
         name=product.name,
@@ -101,10 +120,20 @@ def _product_public(product: Product, category: ProductCategory | None) -> Produ
         image=product.image,
         category=ProductCategoryPublic.model_validate(category) if category else None,
         stock_quantity=product.stock_quantity,
+        stock=_product_stock(product, totals or {}),
         min_price=product.min_price,
         is_active=product.is_active,
         created_at=product.created_at,
     )
+
+
+async def _with_stock(
+    db: AsyncSession, rows: Sequence[tuple[Product, ProductCategory | None]]
+) -> list[ProductPublic]:
+    totals = await stock_totals(db, product_ids=[product.id for product, _ in rows])
+    return [
+        _product_public(product, category, totals.get(product.id)) for product, category in rows
+    ]
 
 
 async def list_categories(
@@ -177,7 +206,7 @@ async def list_products(
         limit=limit,
     )
     response = ProductsListResponse(
-        products=[_product_public(product, category) for product, category in rows],
+        products=await _with_stock(db, rows),
         viewer_role=membership.role,
     )
     return response, total
@@ -187,8 +216,8 @@ async def get_product(
     db: AsyncSession, *, shop_uid: UUID, product_uid: UUID, user_id: int
 ) -> ProductPublic:
     shop, _membership = await _require_member(db, shop_uid=shop_uid, user_id=user_id)
-    product, category = await _get_product_or_404(db, shop_id=shop.id, product_uid=product_uid)
-    return _product_public(product, category)
+    row = await _get_product_or_404(db, shop_id=shop.id, product_uid=product_uid)
+    return (await _with_stock(db, [row]))[0]
 
 
 async def create_product(
@@ -282,7 +311,7 @@ async def update_product(
         product_uid=str(product.uid),
         fields=list(updates),
     )
-    return _product_public(product, category)
+    return (await _with_stock(db, [(product, category)]))[0]
 
 
 async def set_product_active(
@@ -313,7 +342,7 @@ async def set_product_active(
         product_uid=str(product.uid),
         active=active,
     )
-    return _product_public(product, category)
+    return (await _with_stock(db, [(product, category)]))[0]
 
 
 async def upload_product_image(
@@ -337,4 +366,4 @@ async def upload_product_image(
     await db.commit()
     await db.refresh(product)
 
-    return _product_public(product, category)
+    return (await _with_stock(db, [(product, category)]))[0]

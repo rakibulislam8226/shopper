@@ -12,6 +12,16 @@ export interface ProductCategory {
   name: string;
 }
 
+export interface ProductStock {
+  purchased: number;
+  sold: number;
+  customer_returned: number;
+  supplier_returned: number;
+  /** Net manual corrections (stock-outs and adjustments); usually negative. */
+  adjusted: number;
+  current: number;
+}
+
 export interface Product {
   uid: string;
   name: string;
@@ -20,7 +30,9 @@ export interface Product {
   description: string | null;
   image: string | null;
   category: ProductCategory | null;
-  stock_quantity: string;
+  stock_quantity: number;
+  /** Lifetime quantities from the stock ledger; `current` equals `stock_quantity`. */
+  stock: ProductStock;
   min_price: string | null;
   is_active: boolean;
   created_at: string;

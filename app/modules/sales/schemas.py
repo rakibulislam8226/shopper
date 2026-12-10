@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from app.db.enums import MembershipRole
 
-_MAX_QUANTITY = Decimal("1000000")
+_MAX_QUANTITY = 1_000_000
 _MAX_MONEY = Decimal("99999999.99")
 MAX_CART_ITEMS = 50
 
@@ -28,7 +28,7 @@ class SaleProductRef(BaseModel):
 
 class SaleItemRequest(BaseModel):
     product_uid: UUID
-    quantity: Decimal = Field(gt=0, le=_MAX_QUANTITY, decimal_places=2)
+    quantity: int = Field(gt=0, le=_MAX_QUANTITY)
     unit_price: Decimal = Field(ge=0, le=_MAX_MONEY, decimal_places=2)
 
 
@@ -46,10 +46,10 @@ class SalePublic(BaseModel):
     uid: UUID
     product: SaleProductRef
     batch_uid: UUID
-    quantity: Decimal
+    quantity: int
     unit_price: Decimal
     total_amount: Decimal
-    returned_quantity: Decimal
+    returned_quantity: int
     refunded_amount: Decimal
     sold_for: str | None
     sold_by_name: str
@@ -77,7 +77,7 @@ class SalesListResponse(BaseModel):
 
 
 class SaleReturnRequest(BaseModel):
-    quantity: Decimal = Field(gt=0, le=_MAX_QUANTITY, decimal_places=2)
+    quantity: int = Field(gt=0, le=_MAX_QUANTITY)
     # Omitted → the full price of the returned units.
     refund_amount: Decimal | None = Field(default=None, ge=0, le=_MAX_MONEY, decimal_places=2)
     reason: str | None = Field(default=None, max_length=500)
@@ -86,7 +86,7 @@ class SaleReturnRequest(BaseModel):
 class SaleReturnPublic(BaseModel):
     uid: UUID
     sale_uid: UUID
-    quantity: Decimal
+    quantity: int
     refund_amount: Decimal
     reason: str | None
     returned_at: datetime

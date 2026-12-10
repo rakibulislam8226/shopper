@@ -51,7 +51,12 @@ from app.modules.memberships.access import require_shop_member
 from app.modules.memberships.models import ShopMembership
 from app.modules.memberships.service import require_shop_manager
 from app.modules.products.models import Product
-from app.modules.products.repository import get_product_by_uid
+from app.modules.products.repository import (
+    get_product_by_name,
+    get_product_by_uid,
+    lock_product_names,
+)
+from app.modules.products.schemas import DEFAULT_UNIT
 from app.modules.shops.models import Shop
 from app.modules.users.models import User
 
@@ -74,8 +79,8 @@ _NUMERIC_LIMIT = Decimal("10000000000")
 
 
 def allocate_fifo(
-    open_batches: Sequence[tuple[int, Decimal]], quantity: Decimal
-) -> list[tuple[int, Decimal]]:
+    open_batches: Sequence[tuple[int, int]], quantity: int
+) -> list[tuple[int, int]]:
     """Split ``quantity`` across ``(batch_id, remaining)`` pairs, oldest first.
 
     ``open_batches`` must already be in FIFO order. Returns ``(batch_id, take)``
@@ -85,7 +90,7 @@ def allocate_fifo(
     if quantity <= 0:
         raise ValueError("quantity must be positive")
 
-    allocations: list[tuple[int, Decimal]] = []
+    allocations: list[tuple[int, int]] = []
     outstanding = quantity
     for batch_id, remaining in open_batches:
         if outstanding <= 0:
@@ -123,6 +128,7 @@ def _batch_public(
         remaining_quantity=batch.remaining_quantity,
         unit_cost=batch.unit_cost if show_cost else None,
         carry_cost=batch.carry_cost if show_cost else None,
+        other_cost=batch.other_cost if show_cost else None,
         total_cost=batch.total_unit_cost if show_cost else None,
         min_price=batch.min_price,
         supplier_name=batch.supplier_name,
@@ -147,7 +153,7 @@ def _movement_public(
     )
 
 
-def _ensure_fits(value: Decimal, field: str) -> None:
+def _ensure_fits(value: Decimal | int, field: str) -> None:
     if value >= _NUMERIC_LIMIT:
         raise AppError(
             _AMOUNT_TOO_LARGE, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, field=field
@@ -172,7 +178,7 @@ def record_movement(
     *,
     batch: InventoryBatch,
     movement_type: InventoryMovementType,
-    quantity_change: Decimal,
+    quantity_change: int,
     note: str | None,
     user_id: int,
     reference_type: str | None = None,
@@ -250,20 +256,55 @@ async def list_movements(
     )
 
 
+async def _stock_in_product(
+    db: AsyncSession, *, shop_id: int, user_id: int, payload: StockInRequest
+) -> Product:
+    """The product receiving stock, locked. Picked by uid, or found/created by
+    name so a new item can be stocked without visiting the Products page."""
+    if payload.product_uid is not None:
+        product = await lock_product(db, shop_id=shop_id, uid=payload.product_uid)
+        if product is None:
+            raise AppError(
+                _PRODUCT_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND, field="product_uid"
+            )
+    else:
+        name = payload.product_name or ""
+        await lock_product_names(db, shop_id=shop_id)
+        existing = await get_product_by_name(db, shop_id=shop_id, name=name)
+        if existing is not None:
+            product = await lock_product_by_id(db, product_id=existing.id)
+        else:
+            product = Product(
+                shop_id=shop_id,
+                name=name,
+                unit=DEFAULT_UNIT,
+                stock_quantity=Decimal("0"),
+                is_active=True,
+                created_by_user_id=user_id,
+            )
+            db.add(product)
+            await db.flush()
+            record_audit(
+                db,
+                shop_id=shop_id,
+                actor_user_id=user_id,
+                action="product.created",
+                entity_type="Product",
+                entity_id=product.id,
+                after={"name": product.name, "unit": product.unit, "source": "stock_in"},
+            )
+    if not product.is_active:
+        raise AppError(_PRODUCT_INACTIVE, status_code=status.HTTP_409_CONFLICT, field="product_uid")
+    return product
+
+
 async def stock_in(
     db: AsyncSession, *, shop_uid: UUID, user_id: int, payload: StockInRequest
 ) -> InventoryBatchPublic:
     shop, _membership = await require_shop_manager(db, shop_uid=shop_uid, user_id=user_id)
+    product = await _stock_in_product(db, shop_id=shop.id, user_id=user_id, payload=payload)
 
-    product = await lock_product(db, shop_id=shop.id, uid=payload.product_uid)
-    if product is None:
-        raise AppError(
-            _PRODUCT_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND, field="product_uid"
-        )
-    if not product.is_active:
-        raise AppError(_PRODUCT_INACTIVE, status_code=status.HTTP_409_CONFLICT, field="product_uid")
-
-    total_cost = payload.unit_cost * payload.quantity + payload.carry_cost
+    total_cost = payload.unit_cost * payload.quantity + payload.carry_cost + payload.other_cost
     _ensure_fits(total_cost, "unit_cost")
     new_stock = product.stock_quantity + payload.quantity
     _ensure_fits(new_stock, "quantity")
@@ -275,6 +316,7 @@ async def stock_in(
         remaining_quantity=payload.quantity,
         unit_cost=payload.unit_cost,
         carry_cost=payload.carry_cost,
+        other_cost=payload.other_cost,
         total_unit_cost=total_cost,
         min_price=payload.min_price,
         purchased_at=payload.purchased_at or date.today(),
@@ -306,6 +348,7 @@ async def stock_in(
             "unit": product.unit,
             "unit_cost": payload.unit_cost,
             "carry_cost": payload.carry_cost,
+            "other_cost": payload.other_cost,
             "supplier": batch.supplier_name,
             "purchased_at": batch.purchased_at,
         },
@@ -354,7 +397,7 @@ async def adjust_batch(
         # stock-out). Sold or supplier-returned units can't be re-added —
         # that would invent stock, and later returns could push the batch
         # past what it was received with.
-        removed = -min(await net_adjustment(db, batch_id=batch.id), Decimal("0"))
+        removed = -min(await net_adjustment(db, batch_id=batch.id), 0)
         if change > removed or new_remaining > batch.quantity:
             raise AppError(
                 _ADJUST_ABOVE_REMOVED.format(removed=removed),
@@ -412,7 +455,7 @@ async def stock_out(
         )
 
     batches = await lock_open_batches_fifo(db, shop_id=shop.id, product_id=product.id)
-    available = sum((b.remaining_quantity for b in batches), Decimal("0"))
+    available = sum(b.remaining_quantity for b in batches)
     if available < payload.quantity:
         raise AppError(
             _INSUFFICIENT_STOCK.format(available=available, unit=product.unit),

@@ -20,7 +20,7 @@ class PeriodTotals(BaseModel):
     """
 
     sales_count: int
-    items_sold: Decimal
+    items_sold: int
     gross_amount: Decimal
     refunded_amount: Decimal
     net_amount: Decimal
@@ -41,7 +41,7 @@ class TopProduct(BaseModel):
     uid: UUID
     name: str
     unit: str
-    quantity: Decimal
+    quantity: int
     net_amount: Decimal
 
 
@@ -49,7 +49,7 @@ class LowStockProduct(BaseModel):
     uid: UUID
     name: str
     unit: str
-    stock_quantity: Decimal
+    stock_quantity: int
 
 
 class OverviewResponse(BaseModel):
@@ -60,7 +60,7 @@ class OverviewResponse(BaseModel):
     totals: PeriodTotals
     daily: list[DailyPoint]
     top_products: list[TopProduct]
-    low_stock_threshold: Decimal
+    low_stock_threshold: int
     low_stock_count: int
     low_stock: list[LowStockProduct]
     # Cost of every unit still on the shelf; ``None`` for a salesman.

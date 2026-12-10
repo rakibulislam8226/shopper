@@ -84,7 +84,7 @@ async def overview(
     user_id: int,
     days: int,
     tz: str,
-    low_stock_threshold: Decimal,
+    low_stock_threshold: int,
 ) -> OverviewResponse:
     shop, membership = await require_shop_member(db, shop_uid=shop_uid, user_id=user_id)
 
@@ -128,7 +128,7 @@ async def overview(
         end_date=window.end_date,
         totals=PeriodTotals(
             sales_count=count,
-            items_sold=_money(items),
+            items_sold=items,
             gross_amount=_money(gross),
             refunded_amount=_money(refunded),
             net_amount=_money(net),
@@ -147,11 +147,11 @@ async def overview(
         ],
         top_products=[
             TopProduct(
-                uid=p.uid, name=p.name, unit=p.unit, quantity=_money(q), net_amount=_money(n)
+                uid=p.uid, name=p.name, unit=p.unit, quantity=q, net_amount=_money(n)
             )
             for p, q, n in top
         ],
-        low_stock_threshold=_money(low_stock_threshold),
+        low_stock_threshold=low_stock_threshold,
         low_stock_count=low_count,
         low_stock=[
             LowStockProduct(uid=p.uid, name=p.name, unit=p.unit, stock_quantity=p.stock_quantity)

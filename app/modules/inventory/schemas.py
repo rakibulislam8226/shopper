@@ -10,14 +10,14 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.validation import is_future_date
 from app.db.enums import InventoryMovementType, MembershipRole
 
 # Numeric(12, 2) holds at most 10 integer digits. Inputs are capped well below
 # that; the service additionally checks the derived totals.
-_MAX_QUANTITY = Decimal("1000000")
+_MAX_QUANTITY = 1_000_000
 _MAX_MONEY = Decimal("99999999.99")
 
 
@@ -37,10 +37,11 @@ class InventoryBatchPublic(BaseModel):
 
     uid: UUID
     product: InventoryProductRef
-    quantity: Decimal
-    remaining_quantity: Decimal
+    quantity: int
+    remaining_quantity: int
     unit_cost: Decimal | None
     carry_cost: Decimal | None
+    other_cost: Decimal | None
     total_cost: Decimal | None
     min_price: Decimal | None
     supplier_name: str | None
@@ -53,8 +54,8 @@ class InventoryMovementPublic(BaseModel):
     product: InventoryProductRef
     batch_uid: UUID
     type: InventoryMovementType
-    quantity_change: Decimal
-    balance_after: Decimal
+    quantity_change: int
+    balance_after: int
     note: str | None
     created_by_name: str
     created_at: datetime
@@ -71,12 +72,21 @@ class MovementsListResponse(BaseModel):
 
 
 class StockInRequest(BaseModel):
-    """Receive stock: creates one new batch at its own unit cost."""
+    """Receive stock: creates one new batch at its own unit cost.
 
-    product_uid: UUID
-    quantity: Decimal = Field(gt=0, le=_MAX_QUANTITY, decimal_places=2)
+    Name the product by ``product_uid``, or by ``product_name``: an existing
+    product with that name (case-insensitive) is used, otherwise a new one is
+    created with just the name, all in the same transaction as the stock-in.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    product_uid: UUID | None = None
+    product_name: str | None = Field(default=None, min_length=1, max_length=255)
+    quantity: int = Field(gt=0, le=_MAX_QUANTITY)
     unit_cost: Decimal = Field(ge=0, le=_MAX_MONEY, decimal_places=2)
     carry_cost: Decimal = Field(default=Decimal("0"), ge=0, le=_MAX_MONEY, decimal_places=2)
+    other_cost: Decimal = Field(default=Decimal("0"), ge=0, le=_MAX_MONEY, decimal_places=2)
     min_price: Decimal | None = Field(default=None, ge=0, le=_MAX_MONEY, decimal_places=2)
     purchased_at: date | None = None
     supplier_name: str | None = Field(default=None, max_length=255)
@@ -89,11 +99,17 @@ class StockInRequest(BaseModel):
             raise ValueError("Purchase date can't be in the future")
         return value
 
+    @model_validator(mode="after")
+    def _one_product(self) -> StockInRequest:
+        if (self.product_uid is None) == (self.product_name is None):
+            raise ValueError("Pick a product or type a new product name")
+        return self
+
 
 class AdjustBatchRequest(BaseModel):
     """Manual correction on one batch. Signed: negative removes stock."""
 
-    quantity_change: Decimal = Field(ge=-_MAX_QUANTITY, le=_MAX_QUANTITY, decimal_places=2)
+    quantity_change: int = Field(ge=-_MAX_QUANTITY, le=_MAX_QUANTITY)
     note: str = Field(min_length=1, max_length=500)
 
     @field_validator("quantity_change")
@@ -108,11 +124,11 @@ class StockOutRequest(BaseModel):
     """Remove stock from a product, consuming its oldest batches first (FIFO)."""
 
     product_uid: UUID
-    quantity: Decimal = Field(gt=0, le=_MAX_QUANTITY, decimal_places=2)
+    quantity: int = Field(gt=0, le=_MAX_QUANTITY)
     note: str = Field(min_length=1, max_length=500)
 
 
 class StockOutResponse(BaseModel):
     product_uid: UUID
-    stock_quantity: Decimal
+    stock_quantity: int
     movements: list[InventoryMovementPublic]

@@ -22,6 +22,7 @@ from sqlalchemy import (
     Date,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
 )
@@ -43,6 +44,7 @@ class InventoryBatch(BaseModel):
         CheckConstraint("remaining_quantity <= quantity", name="remaining_within_quantity"),
         CheckConstraint("unit_cost >= 0", name="unit_cost_non_negative"),
         CheckConstraint("carry_cost >= 0", name="carry_cost_non_negative"),
+        CheckConstraint("other_cost >= 0", name="other_cost_non_negative"),
         # FIFO consumption: "oldest open batches for product X in shop Y".
         Index(
             "ix_inventory_batches_shop_id_product_id_purchased_at",
@@ -59,16 +61,21 @@ class InventoryBatch(BaseModel):
         ForeignKey("products.id", ondelete="RESTRICT"), nullable=False, index=True
     )
 
-    quantity: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     # Starts equal to quantity; decremented as sales/returns consume the lot.
-    remaining_quantity: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    remaining_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
 
     unit_cost: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     # Freight/handling/etc. allocated to this lot, on top of unit_cost.
     carry_cost: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=0, server_default="0"
     )
-    # Generated, not hand-maintained: (unit_cost * quantity) + carry_cost.
+    # Overheads charged to this lot (shop rent, labour, packaging, ...). Part
+    # of the lot's cost of goods, but never refunded by a supplier return.
+    other_cost: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=0, server_default="0"
+    )
+    # Set by the service: (unit_cost * quantity) + carry_cost + other_cost.
     total_unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
 
     # Floor sale price for stock sold out of this specific lot; null defers
@@ -130,10 +137,10 @@ class InventoryMovementLog(BaseModel):
     )
     # Signed: negative for stock leaving (sale), positive for stock arriving
     # (purchase, sale return).
-    quantity_change: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    quantity_change: Mapped[int] = mapped_column(Integer, nullable=False)
     # remaining_quantity on the batch immediately after this movement —
     # makes the ledger self-auditing without replaying history.
-    balance_after: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    balance_after: Mapped[int] = mapped_column(Integer, nullable=False)
 
     reference_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
     reference_id: Mapped[int | None] = mapped_column(nullable=True)

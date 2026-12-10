@@ -7,7 +7,7 @@ import { type ApiResponse } from './types';
 /** Mirrors `app/modules/reports/schemas.py`. Money and quantities are strings. */
 export interface PeriodTotals {
   sales_count: number;
-  items_sold: string;
+  items_sold: number;
   gross_amount: string;
   refunded_amount: string;
   net_amount: string;
@@ -28,7 +28,7 @@ export interface TopProduct {
   uid: string;
   name: string;
   unit: string;
-  quantity: string;
+  quantity: number;
   net_amount: string;
 }
 
@@ -36,7 +36,7 @@ export interface LowStockProduct {
   uid: string;
   name: string;
   unit: string;
-  stock_quantity: string;
+  stock_quantity: number;
 }
 
 export interface Overview {
@@ -47,7 +47,7 @@ export interface Overview {
   totals: PeriodTotals;
   daily: DailyPoint[];
   top_products: TopProduct[];
-  low_stock_threshold: string;
+  low_stock_threshold: number;
   low_stock_count: number;
   low_stock: LowStockProduct[];
   inventory_value: string | null;

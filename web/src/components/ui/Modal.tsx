@@ -41,7 +41,8 @@ export function Modal({ open, onClose, title, description, size = 'md', children
     document.body.style.overflow = 'hidden';
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      // A field that used Escape itself (closing its own dropdown) marks it handled.
+      if (event.key === 'Escape' && !event.defaultPrevented) onClose();
     };
     document.addEventListener('keydown', handleKeyDown);
 

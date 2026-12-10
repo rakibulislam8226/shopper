@@ -48,7 +48,7 @@ _CENT = Decimal("0.01")
 
 
 def landed_cost(
-    batch_unit_cost: Decimal, batch_carry_cost: Decimal, batch_quantity: Decimal, quantity: Decimal
+    batch_unit_cost: Decimal, batch_carry_cost: Decimal, batch_quantity: int, quantity: int
 ) -> Decimal:
     """What ``quantity`` units of a lot cost: unit cost plus their share of the
     lot's carry cost, rounded to cents."""

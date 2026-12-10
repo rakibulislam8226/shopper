@@ -24,6 +24,7 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     Text,
@@ -90,8 +91,8 @@ class Product(BaseModel):
 
     # Denormalised running total, kept in sync with the sum of
     # InventoryBatch.remaining_quantity by the inventory service.
-    stock_quantity: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2), nullable=False, default=0, server_default="0"
+    stock_quantity: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
     )
     # Floor sale price; null means no floor is enforced. Actual sale price is
     # set per InventoryBatch (cost-plus-margin can vary lot to lot).

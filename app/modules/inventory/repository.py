@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -69,7 +68,7 @@ async def lock_open_batches_fifo(
     return list(result.scalars().all())
 
 
-async def net_adjustment(db: AsyncSession, *, batch_id: int) -> Decimal:
+async def net_adjustment(db: AsyncSession, *, batch_id: int) -> int:
     """Sum of every manual adjustment / stock-out on a batch (negative = removed)."""
     total = await db.scalar(
         select(func.coalesce(func.sum(InventoryMovementLog.quantity_change), 0)).where(
@@ -77,7 +76,7 @@ async def net_adjustment(db: AsyncSession, *, batch_id: int) -> Decimal:
             InventoryMovementLog.type == InventoryMovementType.ADJUSTMENT,
         )
     )
-    return Decimal(total or 0)
+    return int(total or 0)
 
 
 async def list_batches(
@@ -144,3 +143,25 @@ async def list_movements(
         .limit(limit)
     )
     return [(row[0], row[1], row[2], row[3]) for row in result.all()], total or 0
+
+
+async def stock_totals(
+    db: AsyncSession, *, product_ids: list[int]
+) -> dict[int, dict[InventoryMovementType, int]]:
+    """Lifetime net quantity change per product and movement type, from the
+    ledger. One grouped query for a whole page of products."""
+    if not product_ids:
+        return {}
+    result = await db.execute(
+        select(
+            InventoryMovementLog.product_id,
+            InventoryMovementLog.type,
+            func.sum(InventoryMovementLog.quantity_change),
+        )
+        .where(InventoryMovementLog.product_id.in_(product_ids))
+        .group_by(InventoryMovementLog.product_id, InventoryMovementLog.type)
+    )
+    totals: dict[int, dict[InventoryMovementType, int]] = {}
+    for product_id, movement_type, amount in result.all():
+        totals.setdefault(product_id, {})[movement_type] = int(amount)
+    return totals

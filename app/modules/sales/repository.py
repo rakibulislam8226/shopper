@@ -47,7 +47,7 @@ class SaleRow:
     product: Product
     batch: InventoryBatch
     seller: User
-    returned_quantity: Decimal
+    returned_quantity: int
     refunded_amount: Decimal
 
 
@@ -104,7 +104,7 @@ async def list_sales(
             product=row[1],
             batch=row[2],
             seller=row[3],
-            returned_quantity=Decimal(row[4]),
+            returned_quantity=int(row[4]),
             refunded_amount=Decimal(row[5]),
         )
         for row in result.all()
@@ -146,7 +146,7 @@ async def lock_sale(db: AsyncSession, *, shop_id: int, uid: UUID) -> SaleTransac
     return result.scalar_one_or_none()
 
 
-async def returned_totals(db: AsyncSession, *, sale_id: int) -> tuple[Decimal, Decimal]:
+async def returned_totals(db: AsyncSession, *, sale_id: int) -> tuple[int, Decimal]:
     """``(quantity, refund_amount)`` already returned against one sale."""
     quantity, refunded = (
         await db.execute(
@@ -156,4 +156,4 @@ async def returned_totals(db: AsyncSession, *, sale_id: int) -> tuple[Decimal, D
             ).where(SaleReturn.sale_transaction_id == sale_id, SaleReturn.deleted_at.is_(None))
         )
     ).one()
-    return Decimal(quantity), Decimal(refunded)
+    return int(quantity), Decimal(refunded)

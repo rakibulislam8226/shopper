@@ -12,6 +12,7 @@ from app.core.validation import blank_to_none, reject_explicit_null
 from app.db.enums import MembershipRole
 
 _MAX_MONEY = Decimal("99999999.99")
+DEFAULT_UNIT = "pcs"
 _STRIP = ConfigDict(str_strip_whitespace=True)
 
 
@@ -32,6 +33,19 @@ class CategoriesListResponse(BaseModel):
     categories: list[ProductCategoryPublic]
 
 
+class ProductStock(BaseModel):
+    """Lifetime quantities from the movement ledger, kept apart so a shop sees
+    what it bought and where it went. ``current`` = purchased - sold +
+    customer_returned - supplier_returned + adjusted."""
+
+    purchased: int
+    sold: int
+    customer_returned: int
+    supplier_returned: int
+    adjusted: int
+    current: int
+
+
 class ProductPublic(BaseModel):
     uid: UUID
     name: str
@@ -40,7 +54,8 @@ class ProductPublic(BaseModel):
     description: str | None
     image: str | None
     category: ProductCategoryPublic | None
-    stock_quantity: Decimal
+    stock_quantity: int
+    stock: ProductStock
     min_price: Decimal | None
     is_active: bool
     created_at: datetime
@@ -51,7 +66,7 @@ class CreateProductRequest(BaseModel):
 
     name: str = Field(min_length=1, max_length=255)
     sku: str | None = Field(default=None, max_length=64)
-    unit: str = Field(min_length=1, max_length=32)
+    unit: str = Field(default=DEFAULT_UNIT, min_length=1, max_length=32)
     description: str | None = Field(default=None, max_length=2000)
     min_price: Decimal | None = Field(default=None, ge=0, le=_MAX_MONEY, decimal_places=2)
     category_uid: UUID | None = None

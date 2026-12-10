@@ -17,10 +17,10 @@ export interface Sale {
   uid: string;
   product: SaleProductRef;
   batch_uid: string;
-  quantity: string;
+  quantity: number;
   unit_price: string;
   total_amount: string;
-  returned_quantity: string;
+  returned_quantity: number;
   refunded_amount: string;
   sold_for: string | null;
   sold_by_name: string;

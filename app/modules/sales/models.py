@@ -21,6 +21,7 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     func,
@@ -64,7 +65,7 @@ class SaleTransaction(BaseModel):
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
     )
 
-    quantity: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     # MONEY — Numeric, never Float. Frozen at creation.
     unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     total_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
@@ -120,7 +121,7 @@ class SaleReturn(BaseModel):
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
 
-    quantity: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     refund_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
 

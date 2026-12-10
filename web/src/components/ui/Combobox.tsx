@@ -1,13 +1,17 @@
 import { FieldError } from '@components/ui/FieldError';
 import { FieldLabel } from '@components/ui/FieldLabel';
 import { cn } from '@lib/cn';
-import { useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
-import { CheckIcon, ChevronDownIcon } from './icons';
+import { CheckIcon, ChevronDownIcon, SearchIcon } from './icons';
 
 export interface ComboboxOption {
   value: string;
   label: string;
+  /** Muted second line under the label, e.g. a SKU. */
+  description?: string;
+  /** Short right-aligned detail, e.g. "18 pcs". */
+  meta?: string;
 }
 
 export interface ComboboxProps {
@@ -19,6 +23,8 @@ export interface ComboboxProps {
   options: ComboboxOption[];
   placeholder?: string;
   error?: string;
+  /** `md` (default) for forms; `sm` matches the `Select` in filter bars. */
+  size?: 'sm' | 'md';
   /** Offers "Create '<query>'" when the typed text matches no option. */
   onCreate?: (label: string) => void;
   creating?: boolean;
@@ -28,13 +34,22 @@ export interface ComboboxProps {
    * as given, without filtering again here.
    */
   onQueryChange?: (query: string) => void;
+  /** Results are being fetched for the current query. */
+  loading?: boolean;
 }
 
+const FIELD_SIZE: Record<'sm' | 'md', string> = {
+  sm: 'gap-2 px-3 py-2 text-sm',
+  md: 'gap-2.5 px-3.5 py-3 text-base',
+};
+
 /**
- * Searchable, creatable select — type to filter `options`, pick one, or (if
- * `onCreate` is given) create a new one from whatever was typed. Used for
- * product categories: picking an existing one and adding a new one are the
- * same action from the shopper's point of view, so they share one control.
+ * Searchable select (WAI-ARIA combobox pattern).
+ *
+ * Type to filter, ↑/↓ to move, Enter to pick, Esc to close. Options can
+ * carry a description line and a right-aligned detail. With `onCreate`, a
+ * "Create" row offers to add whatever was typed; with `onQueryChange`, the
+ * search runs on the server instead of over `options`.
  */
 export function Combobox({
   label,
@@ -45,62 +60,108 @@ export function Combobox({
   options,
   placeholder = 'Search…',
   error,
+  size = 'md',
   onCreate,
   creating = false,
   onQueryChange,
+  loading = false,
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
 
   useEffect(() => {
     onQueryChange?.(query);
   }, [query, onQueryChange]);
 
-  const selected = options.find((option) => option.value === value);
-
   useEffect(() => {
     if (!open) return undefined;
-
     const handlePointerDown = (event: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
         setOpen(false);
         setQuery('');
       }
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        setQuery('');
-      }
-    };
-
     document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [open]);
+
+  // Keep the highlighted row visible while moving with the arrow keys.
+  useEffect(() => {
+    if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' });
+  }, [open, active, listId]);
+
+  const selected = options.find((option) => option.value === value);
 
   const normalizedQuery = query.trim().toLowerCase();
   const filtered =
     normalizedQuery && !onQueryChange
-      ? options.filter((option) => option.label.toLowerCase().includes(normalizedQuery))
+      ? options.filter((option) =>
+          `${option.label} ${option.description ?? ''}`.toLowerCase().includes(normalizedQuery),
+        )
       : options;
   const exactMatch = options.some((option) => option.label.toLowerCase() === normalizedQuery);
   const showCreate = Boolean(onCreate) && normalizedQuery.length > 0 && !exactMatch;
+  const rowCount = filtered.length + (showCreate ? 1 : 0);
+  // Results can shrink under the highlight (e.g. a server search returns).
+  const activeIndex = Math.min(active, Math.max(rowCount - 1, 0));
 
-  const handleSelect = (option: ComboboxOption) => {
-    onChange(option.value);
+  const close = () => {
     setOpen(false);
     setQuery('');
   };
 
-  const handleCreate = () => {
-    onCreate?.(query.trim());
-    setOpen(false);
+  const openList = () => {
+    if (open) return;
+    setOpen(true);
     setQuery('');
+    setActive(
+      Math.max(
+        options.findIndex((option) => option.value === value),
+        0,
+      ),
+    );
+  };
+
+  const pick = (index: number) => {
+    const option = filtered[index];
+    if (option) onChange(option.value);
+    else if (showCreate) onCreate?.(query.trim());
+    close();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    switch (event.key) {
+      case 'ArrowDown':
+        event.preventDefault();
+        if (!open) openList();
+        else setActive(Math.min(activeIndex + 1, rowCount - 1));
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        setActive(Math.max(activeIndex - 1, 0));
+        break;
+      case 'Enter':
+        // Enter picks an option; it must never submit the surrounding form.
+        event.preventDefault();
+        if (open && rowCount > 0 && !(creating && activeIndex === filtered.length))
+          pick(activeIndex);
+        break;
+      case 'Escape':
+        if (open) {
+          // Close the list only: preventDefault tells an enclosing Modal the
+          // key was handled.
+          event.preventDefault();
+          close();
+        }
+        break;
+      case 'Tab':
+        close();
+        break;
+    }
   };
 
   return (
@@ -113,25 +174,37 @@ export function Combobox({
 
       <div className="relative">
         <div
+          onClick={() => inputRef.current?.focus()}
           className={cn(
-            'flex items-center gap-2.5 rounded-lg border bg-inset px-3.5 py-3 transition-all duration-150',
+            'flex cursor-text items-center rounded-lg border bg-inset transition-colors duration-150',
+            FIELD_SIZE[size],
             error
               ? 'border-rose-500/60'
               : open
                 ? 'border-indigo-500 ring-4 ring-brand-ring'
-                : 'border-edge-strong hover:border-edge-strong/80',
+                : 'border-edge-strong',
           )}
         >
+          {open && <SearchIcon className="h-4 w-4 shrink-0 text-text-faint" />}
           <input
+            ref={inputRef}
             type="text"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={open && rowCount > 0 ? `${listId}-${activeIndex}` : undefined}
+            autoComplete="off"
             value={open ? query : (selected?.label ?? '')}
-            onChange={(event) => setQuery(event.target.value)}
-            onFocus={() => {
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setActive(0);
               setOpen(true);
-              setQuery('');
             }}
-            placeholder={placeholder}
-            className="w-full cursor-pointer bg-transparent text-base text-text-primary outline-none placeholder:text-text-faint"
+            onFocus={openList}
+            onKeyDown={handleKeyDown}
+            placeholder={open && selected ? selected.label : placeholder}
+            className="w-full min-w-0 truncate bg-transparent text-text-primary outline-none placeholder:text-text-faint"
           />
           <ChevronDownIcon
             className={cn(
@@ -142,40 +215,76 @@ export function Combobox({
         </div>
 
         {open && (
-          <ul className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-edge-strong bg-elevated py-1.5 shadow-2xl">
-            {filtered.length === 0 && !showCreate && (
-              <li className="px-3.5 py-2.5 text-sm text-text-muted">No matches</li>
-            )}
-            {filtered.map((option) => {
+          <ul
+            id={listId}
+            role="listbox"
+            className="absolute z-30 mt-1.5 max-h-72 w-full overflow-y-auto rounded-lg border border-edge-strong bg-elevated py-1 shadow-xl"
+          >
+            {filtered.map((option, index) => {
               const isSelected = option.value === value;
               return (
-                <li key={option.value}>
-                  <button
-                    type="button"
-                    onClick={() => handleSelect(option)}
-                    className={cn(
-                      'flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-base transition-colors',
-                      isSelected
-                        ? 'bg-brand-soft text-indigo-400'
-                        : 'text-text-secondary hover:bg-panel',
+                <li
+                  key={option.value}
+                  id={`${listId}-${index}`}
+                  role="option"
+                  aria-selected={isSelected}
+                  onPointerMove={() => setActive(index)}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => pick(index)}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-3 px-3 py-2 text-sm',
+                    index === activeIndex && 'bg-panel',
+                    isSelected ? 'text-text-primary' : 'text-text-secondary',
+                  )}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className={cn('block truncate', isSelected && 'font-medium')}>
+                      {option.label}
+                    </span>
+                    {option.description && (
+                      <span className="block truncate text-xs text-text-muted">
+                        {option.description}
+                      </span>
                     )}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                    {isSelected && <CheckIcon className="h-4 w-4 shrink-0" />}
-                  </button>
+                  </span>
+                  {option.meta && (
+                    <span className="shrink-0 text-xs text-text-muted tabular-nums">
+                      {option.meta}
+                    </span>
+                  )}
+                  <CheckIcon
+                    className={cn(
+                      'h-4 w-4 shrink-0 text-indigo-500',
+                      isSelected ? 'visible' : 'invisible',
+                    )}
+                  />
                 </li>
               );
             })}
+
             {showCreate && (
-              <li>
-                <button
-                  type="button"
-                  disabled={creating}
-                  onClick={handleCreate}
-                  className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-base text-indigo-400 transition-colors hover:bg-panel disabled:opacity-60"
-                >
-                  {creating ? 'Creating…' : `Create "${query.trim()}"`}
-                </button>
+              <li
+                id={`${listId}-${filtered.length}`}
+                role="option"
+                aria-selected={false}
+                aria-disabled={creating}
+                onPointerMove={() => setActive(filtered.length)}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => !creating && pick(filtered.length)}
+                className={cn(
+                  'cursor-pointer px-3 py-2 text-sm text-indigo-500',
+                  filtered.length > 0 && 'border-t border-edge',
+                  activeIndex === filtered.length && 'bg-panel',
+                  creating && 'cursor-wait opacity-60',
+                )}
+              >
+                {creating ? 'Creating…' : `Create "${query.trim()}"`}
+              </li>
+            )}
+
+            {rowCount === 0 && (
+              <li className="px-3 py-2 text-sm text-text-muted">
+                {loading ? 'Searching…' : query.trim() ? 'No matches' : 'Nothing to show'}
               </li>
             )}
           </ul>

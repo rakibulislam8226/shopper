@@ -64,15 +64,17 @@ def _return_conditions(
 
 
 def _unit_cost() -> Any:
-    """Per-unit landed cost of a batch: unit cost plus its share of carry cost."""
-    return InventoryBatch.unit_cost + InventoryBatch.carry_cost / func.nullif(
+    """Per-unit cost of a batch: unit cost plus its share of carry and other costs."""
+    return InventoryBatch.unit_cost + (
+        InventoryBatch.carry_cost + InventoryBatch.other_cost
+    ) / func.nullif(
         InventoryBatch.quantity, 0
     )
 
 
 async def period_totals(
     db: AsyncSession, *, shop_id: int, seller_id: int | None, start: datetime, end: datetime
-) -> tuple[int, Decimal, Decimal, Decimal, Decimal]:
+) -> tuple[int, int, Decimal, Decimal, Decimal]:
     """``(count, items_sold, gross, refunded, cost_of_goods)`` for the window.
 
     Sales count by when they were made; returns by when they were made, so a
@@ -105,7 +107,7 @@ async def period_totals(
     ).one()
     return (
         int(sold[0]),
-        Decimal(sold[1]) - Decimal(returned[0]),
+        int(sold[1]) - int(returned[0]),
         Decimal(sold[2]),
         Decimal(returned[1]),
         Decimal(sold[3]) - Decimal(returned[2]),
@@ -153,7 +155,7 @@ async def top_products(
     start: datetime,
     end: datetime,
     limit: int,
-) -> list[tuple[Product, Decimal, Decimal]]:
+) -> list[tuple[Product, int, Decimal]]:
     """``(product, quantity_kept, net)`` ranked by net revenue, for the
     window's sales net of their own returns."""
     conditions = _sale_conditions(shop_id=shop_id, seller_id=seller_id, start=start, end=end)
@@ -170,11 +172,11 @@ async def top_products(
         .order_by(net.desc(), Product.name)
         .limit(limit)
     )
-    return [(row[0], Decimal(row[1]), Decimal(row[2])) for row in result.all()]
+    return [(row[0], int(row[1]), Decimal(row[2])) for row in result.all()]
 
 
 async def low_stock(
-    db: AsyncSession, *, shop_id: int, threshold: Decimal, limit: int
+    db: AsyncSession, *, shop_id: int, threshold: int, limit: int
 ) -> tuple[list[Product], int]:
     """Active products at or below ``threshold``, lowest first, plus the full count."""
     conditions = [

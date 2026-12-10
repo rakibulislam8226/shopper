@@ -2,6 +2,7 @@ import {
   type CreateProductPayload,
   type Product,
   type ProductFormFields,
+  type ProductStock,
   useCategories,
   useCreateCategory,
   useCreateProduct,
@@ -234,8 +235,11 @@ function ProductsTable({
                 </div>
               </td>
               <td className="px-4 py-3 text-text-secondary">{product.category?.name ?? '—'}</td>
-              <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
-                {product.stock_quantity} {product.unit}
+              <td className="px-4 py-3 whitespace-nowrap">
+                <p className="font-medium text-text-secondary">
+                  {product.stock.current} {product.unit} in stock
+                </p>
+                <p className="text-xs text-text-muted">{stockHistory(product.stock)}</p>
               </td>
               <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
                 {product.min_price ? formatCurrency(product.min_price) : '—'}
@@ -291,7 +295,7 @@ function ProductForm({
 
   const [name, setName] = useState(product?.name ?? '');
   const [sku, setSku] = useState(product?.sku ?? '');
-  const [unit, setUnit] = useState(product?.unit ?? '');
+  const [unit, setUnit] = useState(product?.unit ?? 'pcs');
   const [description, setDescription] = useState(product?.description ?? '');
   const [minPrice, setMinPrice] = useState(product?.min_price ?? '');
   const [categoryUid, setCategoryUid] = useState(product?.category?.uid ?? NO_CATEGORY);
@@ -467,4 +471,19 @@ function ProductForm({
       </Button>
     </form>
   );
+}
+
+/** "Bought 50 · Sold 12 · Returned 2" — only the movements that happened. */
+function stockHistory(stock: ProductStock): string {
+  const parts: [string, number][] = [
+    ['Bought', stock.purchased],
+    ['Sold', stock.sold],
+    ['Customer returns', stock.customer_returned],
+    ['Sent back', stock.supplier_returned],
+    ['Adjusted', stock.adjusted],
+  ];
+  const shown = parts
+    .filter(([label, value]) => label === 'Bought' || value !== 0)
+    .map(([label, value]) => `${label} ${label === 'Adjusted' && value > 0 ? `+${value}` : value}`);
+  return shown.join(' · ');
 }

@@ -42,7 +42,7 @@ async def list_returns(
     return rows, int(total), Decimal(refunded)
 
 
-async def returned_so_far(db: AsyncSession, *, batch_id: int) -> tuple[Decimal, Decimal]:
+async def returned_so_far(db: AsyncSession, *, batch_id: int) -> tuple[int, Decimal]:
     """``(quantity, refund)`` already returned to the supplier from this batch."""
     row = (
         await db.execute(
@@ -55,4 +55,4 @@ async def returned_so_far(db: AsyncSession, *, batch_id: int) -> tuple[Decimal, 
             )
         )
     ).one()
-    return Decimal(row[0]), Decimal(row[1])
+    return int(row[0]), Decimal(row[1])

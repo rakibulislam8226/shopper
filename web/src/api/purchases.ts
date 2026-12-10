@@ -11,7 +11,7 @@ export interface PurchaseReturn {
   batch_uid: string;
   batch_purchased_at: string;
   supplier_name: string | null;
-  quantity: string;
+  quantity: number;
   refund_amount: string;
   reason: string | null;
   processed_by_name: string;

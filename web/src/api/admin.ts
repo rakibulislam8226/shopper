@@ -134,7 +134,10 @@ export function useRejectShop() {
   });
 }
 
-function useShopLifecycleAction(action: 'suspend' | 'reactivate' | 'remove', errorFallback: string) {
+function useShopLifecycleAction(
+  action: 'suspend' | 'reactivate' | 'remove',
+  errorFallback: string,
+) {
   const queryClient = useQueryClient();
 
   return useMutation<ApiResponse<Shop>, ApiErrorResponse, { shopUid: string }>({
@@ -150,7 +153,8 @@ function useShopLifecycleAction(action: 'suspend' | 'reactivate' | 'remove', err
   });
 }
 
-export const useSuspendShop = () => useShopLifecycleAction('suspend', 'Unable to suspend this shop');
+export const useSuspendShop = () =>
+  useShopLifecycleAction('suspend', 'Unable to suspend this shop');
 export const useReactivateShop = () =>
   useShopLifecycleAction('reactivate', 'Unable to reactivate this shop');
 export const useRemoveShop = () => useShopLifecycleAction('remove', 'Unable to remove this shop');
@@ -238,7 +242,11 @@ export function useAdminUser(userUid: string | null) {
 export function useSetUserActive() {
   const queryClient = useQueryClient();
 
-  return useMutation<ApiResponse<AdminUser>, ApiErrorResponse, { userUid: string; active: boolean }>({
+  return useMutation<
+    ApiResponse<AdminUser>,
+    ApiErrorResponse,
+    { userUid: string; active: boolean }
+  >({
     mutationFn: async ({ userUid, active }) => {
       const response = await axios.post<ApiResponse<AdminUser>>(
         `/admin/users/${userUid}/${active ? 'activate' : 'deactivate'}`,

@@ -18,7 +18,8 @@ def test_rejects_future_date() -> None:
             {
                 "category_uid": CATEGORY,
                 "amount": "10",
-                "expense_date": str(date.today() + timedelta(days=1)),
+                # +2: "tomorrow" is still today somewhere (UTC+14), so it is allowed.
+                "expense_date": str(date.today() + timedelta(days=2)),
             }
         )
 

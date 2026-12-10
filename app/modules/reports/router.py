@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -23,7 +22,7 @@ async def overview(
     shop_uid: UUID,
     days: int = Query(default=1, ge=1, le=366, description="Last N local days, today included"),
     tz: str = Query(default="UTC", max_length=64, description="IANA time zone, e.g. Asia/Dhaka"),
-    low_stock_threshold: Decimal = Query(default=Decimal("5"), ge=0, le=1000000, decimal_places=2),
+    low_stock_threshold: int = Query(default=5, ge=0, le=1_000_000),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> JSONResponse:

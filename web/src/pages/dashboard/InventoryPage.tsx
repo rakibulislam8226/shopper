@@ -30,6 +30,8 @@ import { type FormEvent, useState } from 'react';
 
 const PAGE_SIZE = 10;
 const ALL = 'all';
+/** Combobox value for a product typed in the stock-in form but not yet created. */
+const NEW_PRODUCT = '__new__';
 
 const BATCH_STATUS_OPTIONS: SelectOption<BatchStatusFilter>[] = [
   { value: 'open', label: 'In stock' },
@@ -90,9 +92,16 @@ function useProductOptions(shopUid: string, status: 'active' | 'all', selectedUi
   );
   const options = picker.products.map((product) => ({
     value: product.uid,
-    label: product.sku ? `${product.name} (${product.sku})` : product.name,
+    label: product.name,
+    description: product.sku ?? undefined,
+    meta: `${product.stock_quantity} ${product.unit}`,
   }));
-  return { options, products: picker.products, onQueryChange: picker.onQueryChange };
+  return {
+    options,
+    products: picker.products,
+    onQueryChange: picker.onQueryChange,
+    loading: picker.isFetching,
+  };
 }
 
 function InventorySection({ shopUid }: { shopUid: string }) {
@@ -103,11 +112,11 @@ function InventorySection({ shopUid }: { shopUid: string }) {
   const [adjusting, setAdjusting] = useState<InventoryBatch | null>(null);
   const [returning, setReturning] = useState<InventoryBatch | null>(null);
 
-  const { options: productOptions, onQueryChange } = useProductOptions(
-    shopUid,
-    'all',
-    productFilter,
-  );
+  const {
+    options: productOptions,
+    onQueryChange,
+    loading: productsLoading,
+  } = useProductOptions(shopUid, 'all', productFilter);
   // The batches query is cheap and always carries viewer_role, so it decides
   // whether the write controls render even while the movements tab is open.
   const roleProbe = useInventoryBatches(shopUid, { limit: 1 });
@@ -143,8 +152,10 @@ function InventorySection({ shopUid }: { shopUid: string }) {
         <div className="min-w-56 flex-1">
           <Combobox
             value={productFilter}
+            size="sm"
             onChange={setProductFilter}
             onQueryChange={onQueryChange}
+            loading={productsLoading}
             options={[{ value: ALL, label: 'All products' }, ...productOptions]}
             placeholder="Filter by product…"
           />
@@ -411,7 +422,7 @@ function MovementsPanel({ shopUid, productUid }: { shopUid: string; productUid?:
               </thead>
               <tbody>
                 {data.movements.map((movement) => {
-                  const negative = movement.quantity_change.startsWith('-');
+                  const negative = movement.quantity_change < 0;
                   const meta = MOVEMENT_LABELS[movement.type];
                   return (
                     <tr key={movement.uid} className="border-b border-edge-strong last:border-0">
@@ -471,10 +482,21 @@ function StockInForm({
   const fieldErrors = toFieldErrors(stockIn.error);
 
   const [productUid, setProductUid] = useState(initialProductUid ?? '');
-  const { options, onQueryChange } = useProductOptions(shopUid, 'active', productUid);
+  // A product typed but not yet in the catalogue: created with the stock-in.
+  const [newProductName, setNewProductName] = useState<string | null>(null);
+  const isNewProduct = productUid === NEW_PRODUCT && newProductName !== null;
+  const { options, onQueryChange, loading } = useProductOptions(
+    shopUid,
+    'active',
+    isNewProduct ? '' : productUid,
+  );
+  const productOptions = isNewProduct
+    ? [{ value: NEW_PRODUCT, label: newProductName, meta: 'New product' }, ...options]
+    : options;
   const [quantity, setQuantity] = useState('');
   const [unitCost, setUnitCost] = useState('');
   const [carryCost, setCarryCost] = useState('');
+  const [otherCost, setOtherCost] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [purchasedAt, setPurchasedAt] = useState(todayIsoDate());
   const [note, setNote] = useState('');
@@ -485,10 +507,11 @@ function StockInForm({
     stockIn.mutate(
       {
         shopUid,
-        product_uid: productUid,
+        ...(isNewProduct ? { product_name: newProductName } : { product_uid: productUid }),
         quantity,
         unit_cost: unitCost,
         carry_cost: carryCost || undefined,
+        other_cost: otherCost || undefined,
         min_price: minPrice || undefined,
         purchased_at: purchasedAt || undefined,
         supplier_name: supplierName.trim() || undefined,
@@ -503,13 +526,21 @@ function StockInForm({
       <Combobox
         label="Product"
         required
-        hint="Only active products can receive stock."
+        hint="Pick a product, or type a new name to create it with this stock. Details like unit and SKU can be edited later on the Products page."
         value={productUid}
-        onChange={setProductUid}
+        onChange={(value) => {
+          setProductUid(value);
+          if (value !== NEW_PRODUCT) setNewProductName(null);
+        }}
+        onCreate={(name) => {
+          setNewProductName(name);
+          setProductUid(NEW_PRODUCT);
+        }}
         onQueryChange={onQueryChange}
-        options={options}
-        placeholder="Search for a product…"
-        error={fieldErrors.product_uid}
+        loading={loading}
+        options={productOptions}
+        placeholder="Search or type a new product…"
+        error={fieldErrors.product_uid ?? fieldErrors.product_name}
       />
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -520,7 +551,7 @@ function StockInForm({
           value={quantity}
           onChange={setQuantity}
           error={fieldErrors.quantity}
-          min="0.01"
+          integer
         />
         <NumberField
           label="Unit cost"
@@ -532,10 +563,17 @@ function StockInForm({
         />
         <NumberField
           label="Carry cost"
-          hint="Freight, handling or other costs for the whole batch, on top of the unit cost."
+          hint="Freight and handling for the whole batch, on top of the unit cost."
           value={carryCost}
           onChange={setCarryCost}
           error={fieldErrors.carry_cost}
+        />
+        <NumberField
+          label="Other costs"
+          hint="Optional. Shop rent, labour, packaging or any other cost for this whole batch. Counted in cost of goods, not refunded on a supplier return."
+          value={otherCost}
+          onChange={setOtherCost}
+          error={fieldErrors.other_cost}
         />
         <NumberField
           label="Minimum price (per unit)"
@@ -598,7 +636,11 @@ function StockOutForm({
   const fieldErrors = toFieldErrors(stockOut.error);
 
   const [productUid, setProductUid] = useState(initialProductUid ?? '');
-  const { options, products, onQueryChange } = useProductOptions(shopUid, 'all', productUid);
+  const { options, products, onQueryChange, loading } = useProductOptions(
+    shopUid,
+    'all',
+    productUid,
+  );
   const [quantity, setQuantity] = useState('');
   const [note, setNote] = useState('');
 
@@ -623,6 +665,7 @@ function StockOutForm({
         value={productUid}
         onChange={setProductUid}
         onQueryChange={onQueryChange}
+        loading={loading}
         options={options}
         placeholder="Search for a product…"
         error={fieldErrors.product_uid}
@@ -638,7 +681,7 @@ function StockOutForm({
         value={quantity}
         onChange={setQuantity}
         error={fieldErrors.quantity}
-        min="0.01"
+        integer
       />
       <TextField
         label="Reason"
@@ -720,7 +763,7 @@ function AdjustBatchForm({
         value={quantity}
         onChange={setQuantity}
         error={fieldErrors.quantity_change}
-        min="0.01"
+        integer
       />
       <TextField
         label="Reason"
@@ -868,8 +911,8 @@ function SupplierReturnForm({
         value={quantity}
         onChange={setQuantity}
         error={fieldErrors.quantity}
-        min="0.01"
-        max={batch.remaining_quantity}
+        integer
+        max={String(batch.remaining_quantity)}
       />
       <NumberField
         label="Refund from supplier"

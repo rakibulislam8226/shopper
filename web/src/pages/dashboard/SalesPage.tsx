@@ -122,8 +122,10 @@ function SalesSection({ shopUid }: { shopUid: string }) {
               setProductFilter(value);
               setPage(1);
             }}
+            size="sm"
             options={productOptions}
             onQueryChange={productPicker.onQueryChange}
+            loading={productPicker.isFetching}
             placeholder="Filter by product…"
           />
         </div>
@@ -297,7 +299,9 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
   const selected = sellable.find((product) => product.uid === productUid);
   const options = sellable.map((product) => ({
     value: product.uid,
-    label: `${product.name} — ${product.stock_quantity} ${product.unit} in stock`,
+    label: product.name,
+    description: product.sku ?? undefined,
+    meta: `${product.stock_quantity} ${product.unit}`,
   }));
 
   const cartTotal = cart.reduce(
@@ -365,9 +369,10 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
             }}
             options={options}
             onQueryChange={picker.onQueryChange}
+            loading={picker.isFetching}
             placeholder="Search for a product…"
           />
-          <NumberField label="Quantity" value={quantity} onChange={setQuantity} min="0.01" />
+          <NumberField label="Quantity" value={quantity} onChange={setQuantity} integer />
           <NumberField
             label="Unit price"
             value={unitPrice}
@@ -481,7 +486,7 @@ function ReturnForm({
 }) {
   const returnSale = useReturnSale();
   const fieldErrors = toFieldErrors(returnSale.error);
-  const remaining = (Number(sale.quantity) - Number(sale.returned_quantity)).toFixed(2);
+  const remaining = String(sale.quantity - sale.returned_quantity);
 
   const [quantity, setQuantity] = useState(remaining);
   const [refund, setRefund] = useState('');
@@ -517,7 +522,7 @@ function ReturnForm({
         value={quantity}
         onChange={setQuantity}
         error={fieldErrors.quantity}
-        min="0.01"
+        integer
         max={remaining}
       />
       <NumberField

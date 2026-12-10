@@ -16,11 +16,12 @@ export interface InventoryProductRef {
 export interface InventoryBatch {
   uid: string;
   product: InventoryProductRef;
-  quantity: string;
-  remaining_quantity: string;
+  quantity: number;
+  remaining_quantity: number;
   /** `null` for a salesman — cost is hidden from them. */
   unit_cost: string | null;
   carry_cost: string | null;
+  other_cost: string | null;
   total_cost: string | null;
   min_price: string | null;
   supplier_name: string | null;
@@ -36,8 +37,8 @@ export interface InventoryMovement {
   product: InventoryProductRef;
   batch_uid: string;
   type: InventoryMovementType;
-  quantity_change: string;
-  balance_after: string;
+  quantity_change: number;
+  balance_after: number;
   note: string | null;
   created_by_name: string;
   created_at: string;
@@ -129,10 +130,14 @@ function invalidateStock(queryClient: ReturnType<typeof useQueryClient>, shopUid
 
 export interface StockInPayload {
   shopUid: string;
-  product_uid: string;
+  /** An existing product… */
+  product_uid?: string;
+  /** …or a name: matched case-insensitively, or created as a new product. */
+  product_name?: string;
   quantity: string;
   unit_cost: string;
   carry_cost?: string;
+  other_cost?: string;
   min_price?: string;
   purchased_at?: string;
   supplier_name?: string;
