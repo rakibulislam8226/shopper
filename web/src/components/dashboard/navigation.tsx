@@ -55,7 +55,7 @@ export const NAV_SECTIONS: { heading: string; items: NavItem[] }[] = [
     items: [
       { label: 'Products', path: '/dashboard/products', icon: paths.box },
       { label: 'Inventory', path: '/dashboard/inventory', icon: paths.layers },
-      { label: 'Sales', path: '/dashboard/sales', icon: paths.receipt, badge: 'Soon' },
+      { label: 'Sales', path: '/dashboard/sales', icon: paths.receipt },
     ],
   },
   {

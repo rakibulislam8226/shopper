@@ -35,7 +35,17 @@ _Last updated: 2026-12-10._
 - ✅ Per-batch adjustment for count corrections (can't go below 0 or above what was received)
 - ✅ Movement ledger: every change logged with type, signed quantity, balance after, note, who
 - ✅ Owner/manager can change stock; staff can view batches and movements, but not costs
-- ⏳ Stock-out by sale / purchase-return entries — come with Sales and Purchases
+- ✅ Sales and sale returns move stock automatically
+- ⏳ Purchase-return entries — come with Purchases
+
+## Sales
+- ✅ Checkout with a cart: several products in one all-or-nothing sale, optional customer name
+- ✅ Stock taken from the oldest batches first (FIFO); a line spanning batches is stored per batch so cost stays exact
+- ✅ Minimum price enforced (batch floor, else product floor); can't oversell, even with simultaneous sales
+- ✅ Sales list: period (today / 7 / 30 days / all) and product filters, totals (count, gross, refunds, net)
+- ✅ Returns: partial or full, refund defaults to the price paid, stock goes back onto the original batch
+- ✅ Anyone in the shop can sell; staff see only their own sales; only owner/manager can process returns
+- ⏳ Printable receipt / invoice grouping — a checkout isn't stored as one receipt yet (needs a schema change)
 
 ## Platform Admin (superuser)
 - ✅ Separate admin interface (`/admin`) with its own unlisted login URL
@@ -45,15 +55,14 @@ _Last updated: 2026-12-10._
 - ⏳ Web UI to promote a user to superuser — currently CLI-only (`app/cli/superadmin.py`)
 
 ## Not Started (business decision needed on priority)
-- ⏳ **Sales** — recording transactions, returns. Inventory is ready; Sales can use its FIFO stock-out.
 - ⏳ **Purchases** — buying stock from suppliers, purchase returns.
 - ⏳ **Expenses** — shop expense tracking.
 - ⏳ **Audit log** — who did what, when (schema exists, nothing reads/writes it yet).
-- ⏳ **Reports/Overview numbers** — today's sales, revenue, low stock on the dashboard home — depends on Sales + Inventory.
+- ⏳ **Reports/Overview numbers** — today's sales, revenue, low stock on the dashboard home — Sales + Inventory are ready.
 
 ## Recommended, not yet requested
 - ⏳ Real file storage (S3) — only local disk works today; fine for one server, not for scaling or multiple deployments.
 - ⏳ Automated tests on the frontend — backend has tests, frontend has none yet.
 
 ## My suggested order
-1. ~~Inventory~~ ✅ → 2. Sales → 3. Reports/Overview numbers → 4. Purchases & Expenses → 5. Audit log → 6. Real SMS provider → 7. Invite-by-link for staff → 8. Multi-shop switch UI → 9. S3 storage
+1. ~~Inventory~~ ✅ → 2. ~~Sales~~ ✅ → 3. Reports/Overview numbers → 4. Purchases & Expenses → 5. Audit log → 6. Real SMS provider → 7. Invite-by-link for staff → 8. Multi-shop switch UI → 9. S3 storage

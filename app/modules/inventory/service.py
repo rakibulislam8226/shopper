@@ -171,7 +171,7 @@ async def _resolve_product_id(
     return row[0].id
 
 
-def _add_movement(
+def record_movement(
     db: AsyncSession,
     *,
     batch: InventoryBatch,
@@ -179,7 +179,11 @@ def _add_movement(
     quantity_change: Decimal,
     note: str | None,
     user_id: int,
+    reference_type: str | None = None,
+    reference_id: int | None = None,
 ) -> InventoryMovementLog:
+    """Append one ledger row. Call *after* mutating ``batch.remaining_quantity``
+    — ``balance_after`` is read from it. Shared with the sales module."""
     movement = InventoryMovementLog(
         shop_id=batch.shop_id,
         product_id=batch.product_id,
@@ -188,6 +192,8 @@ def _add_movement(
         quantity_change=quantity_change,
         balance_after=batch.remaining_quantity,
         note=note,
+        reference_type=reference_type,
+        reference_id=reference_id,
         created_by_user_id=user_id,
     )
     db.add(movement)
@@ -281,7 +287,7 @@ async def stock_in(
     db.add(batch)
     await db.flush()
 
-    _add_movement(
+    record_movement(
         db,
         batch=batch,
         movement_type=InventoryMovementType.PURCHASE,
@@ -338,7 +344,7 @@ async def adjust_batch(
 
     batch.remaining_quantity = new_remaining
     product.stock_quantity = product.stock_quantity + change
-    _add_movement(
+    record_movement(
         db,
         batch=batch,
         movement_type=InventoryMovementType.ADJUSTMENT,
@@ -385,7 +391,7 @@ async def stock_out(
     for batch_id, take in allocations:
         batch = by_id[batch_id]
         batch.remaining_quantity = batch.remaining_quantity - take
-        movement = _add_movement(
+        movement = record_movement(
             db,
             batch=batch,
             movement_type=InventoryMovementType.ADJUSTMENT,

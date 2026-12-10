@@ -1,14 +1,532 @@
+import { type Product, useProducts } from '@api/products';
+import { type CheckoutItem, type Sale, useCheckout, useReturnSale, useSales } from '@api/sales';
 import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
+import { Button } from '@components/ui/Button';
+import { Combobox } from '@components/ui/Combobox';
+import { NumberField, TextField } from '@components/ui/FormFields';
+import { CloseIcon } from '@components/ui/icons';
+import { Modal } from '@components/ui/Modal';
+import { Pagination } from '@components/ui/Pagination';
+import { Select, type SelectOption } from '@components/ui/Select';
+import { StatusPill } from '@components/ui/StatusPill';
+import { toFieldErrors } from '@lib/apiErrors';
+import { formatCurrency, formatDateTime } from '@lib/format';
+import { useAuthStore } from '@stores/auth';
+import { type FormEvent, useMemo, useState } from 'react';
+
+const PAGE_SIZE = 10;
+/** Product pickers load one page of the catalogue; the backend caps a page at 100. */
+const PICKER_LIMIT = 100;
+const ALL = 'all';
+
+type Period = 'today' | '7d' | '30d' | 'all';
+
+const PERIOD_OPTIONS: SelectOption<Period>[] = [
+  { value: 'today', label: 'Today' },
+  { value: '7d', label: 'Last 7 days' },
+  { value: '30d', label: 'Last 30 days' },
+  { value: 'all', label: 'All time' },
+];
+
+/** Start of the period in local time, as an ISO timestamp the API compares against. */
+function periodStart(period: Period): string | undefined {
+  if (period === 'all') return undefined;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  if (period === '7d') start.setDate(start.getDate() - 6);
+  if (period === '30d') start.setDate(start.getDate() - 29);
+  return start.toISOString();
+}
+
+/** Display-only arithmetic for the cart preview; the server computes the real totals. */
+function lineTotal(quantity: string, unitPrice: string): string {
+  return (Number(quantity) * Number(unitPrice)).toFixed(2);
+}
 
 export function SalesPage() {
+  const activeShopUid = useAuthStore((state) => state.activeShopUid);
+
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-7xl">
       <PageHeader title="Sales" description="Transactions recorded by your team." />
-      <EmptySection
-        title="Not built yet"
-        description="The sales module has models and a database schema, but no API surface yet. This screen is a placeholder so the navigation reflects the real shape of the product."
-      />
+      {activeShopUid ? (
+        <SalesSection shopUid={activeShopUid} />
+      ) : (
+        <EmptySection
+          title="No active shop"
+          description="Select a shop from the switcher to record and view sales."
+        />
+      )}
     </div>
+  );
+}
+
+function SalesSection({ shopUid }: { shopUid: string }) {
+  const [period, setPeriod] = useState<Period>('today');
+  const [productFilter, setProductFilter] = useState<string>(ALL);
+  const [page, setPage] = useState(1);
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [returning, setReturning] = useState<Sale | null>(null);
+
+  const start = useMemo(() => periodStart(period), [period]);
+  const products = useProducts(shopUid, { status: 'all', limit: PICKER_LIMIT });
+  const { data, isLoading, isError } = useSales(shopUid, {
+    productUid: productFilter === ALL ? undefined : productFilter,
+    start,
+    page,
+    limit: PAGE_SIZE,
+  });
+
+  const canManage = data?.viewer_role === 'owner' || data?.viewer_role === 'manager';
+  const productOptions = [
+    { value: ALL, label: 'All products' },
+    ...(products.data?.products ?? []).map((product) => ({
+      value: product.uid,
+      label: product.name,
+    })),
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      {data && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <SummaryTile label="Sales" value={String(data.summary.count)} />
+          <SummaryTile label="Gross" value={formatCurrency(data.summary.gross_amount)} />
+          <SummaryTile label="Refunds" value={formatCurrency(data.summary.refunded_amount)} />
+          <SummaryTile label="Net" value={formatCurrency(data.summary.net_amount)} emphasis />
+        </div>
+      )}
+      {data?.viewer_role === 'salesman' && (
+        <p className="text-xs text-text-muted">Showing the sales you recorded.</p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="w-40 shrink-0">
+          <Select
+            size="md"
+            value={period}
+            onChange={(value) => {
+              setPeriod(value);
+              setPage(1);
+            }}
+            options={PERIOD_OPTIONS}
+          />
+        </div>
+        <div className="min-w-56 flex-1">
+          <Combobox
+            value={productFilter}
+            onChange={(value) => {
+              setProductFilter(value);
+              setPage(1);
+            }}
+            options={productOptions}
+            placeholder="Filter by product…"
+          />
+        </div>
+        <Button variant="primary" size="lg" onClick={() => setShowCheckout(true)}>
+          New sale
+        </Button>
+      </div>
+
+      {isError ? (
+        <p className="text-sm text-rose-400">Unable to load sales.</p>
+      ) : isLoading && !data ? (
+        <p className="text-sm text-text-muted">Loading sales…</p>
+      ) : !data || data.sales.length === 0 ? (
+        <EmptySection
+          title="No sales found"
+          description="Try a different period or product, or record a new sale."
+        />
+      ) : (
+        <>
+          <SalesTable sales={data.sales} canManage={canManage} onReturn={setReturning} />
+          <Pagination meta={data.meta} onPageChange={setPage} />
+        </>
+      )}
+
+      <Modal open={showCheckout} onClose={() => setShowCheckout(false)} title="New sale" size="xl">
+        <CheckoutForm shopUid={shopUid} onDone={() => setShowCheckout(false)} />
+      </Modal>
+
+      <Modal
+        open={returning !== null}
+        onClose={() => setReturning(null)}
+        title="Return items"
+        size="md"
+      >
+        {returning && (
+          <ReturnForm shopUid={shopUid} sale={returning} onDone={() => setReturning(null)} />
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function SummaryTile({
+  label,
+  value,
+  emphasis = false,
+}: {
+  label: string;
+  value: string;
+  emphasis?: boolean;
+}) {
+  return (
+    <article className="rounded-2xl border border-edge-strong bg-card p-4">
+      <p className="text-sm text-text-muted">{label}</p>
+      <p
+        className={
+          emphasis
+            ? 'mt-1 text-2xl font-semibold text-text-primary'
+            : 'mt-1 text-2xl font-semibold text-text-secondary'
+        }
+      >
+        {value}
+      </p>
+    </article>
+  );
+}
+
+function SalesTable({
+  sales,
+  canManage,
+  onReturn,
+}: {
+  sales: Sale[];
+  canManage: boolean;
+  onReturn: (sale: Sale) => void;
+}) {
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-edge-strong bg-card">
+      <table className="w-full min-w-200 text-left text-sm">
+        <thead>
+          <tr className="border-b border-edge-strong text-xs text-text-muted">
+            <th className="px-4 py-3 font-medium">When</th>
+            <th className="px-4 py-3 font-medium">Product</th>
+            <th className="px-4 py-3 font-medium">Qty</th>
+            <th className="px-4 py-3 font-medium">Unit price</th>
+            <th className="px-4 py-3 font-medium">Total</th>
+            <th className="px-4 py-3 font-medium">Customer</th>
+            <th className="px-4 py-3 font-medium">Sold by</th>
+            {canManage && (
+              <th className="px-4 py-3 font-medium">
+                <span className="sr-only">Actions</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {sales.map((sale) => {
+            const returned = Number(sale.returned_quantity);
+            const fullyReturned = returned >= Number(sale.quantity);
+            return (
+              <tr key={sale.uid} className="border-b border-edge-strong last:border-0">
+                <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
+                  {formatDateTime(sale.sold_at)}
+                </td>
+                <td className="px-4 py-3">
+                  <p className="font-medium text-text-secondary">{sale.product.name}</p>
+                  {returned > 0 && (
+                    <p className="mt-0.5">
+                      <StatusPill
+                        label={
+                          fullyReturned
+                            ? `Returned · ${formatCurrency(sale.refunded_amount)} refunded`
+                            : `${sale.returned_quantity} returned · ${formatCurrency(sale.refunded_amount)} refunded`
+                        }
+                        tone="negative"
+                      />
+                    </p>
+                  )}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
+                  {sale.quantity} {sale.product.unit}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
+                  {formatCurrency(sale.unit_price)}
+                </td>
+                <td className="px-4 py-3 font-medium whitespace-nowrap text-text-primary">
+                  {formatCurrency(sale.total_amount)}
+                </td>
+                <td className="px-4 py-3 text-text-secondary">{sale.sold_for ?? '—'}</td>
+                <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
+                  {sale.sold_by_name}
+                </td>
+                {canManage && (
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    {!fullyReturned && (
+                      <Button variant="secondary" size="sm" onClick={() => onReturn(sale)}>
+                        Return
+                      </Button>
+                    )}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+interface CartLine extends CheckoutItem {
+  product: Product;
+}
+
+function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void }) {
+  const products = useProducts(shopUid, { status: 'active', limit: PICKER_LIMIT });
+  const checkout = useCheckout();
+  const fieldErrors = toFieldErrors(checkout.error);
+
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [productUid, setProductUid] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [unitPrice, setUnitPrice] = useState('');
+  const [soldFor, setSoldFor] = useState('');
+  const [lineError, setLineError] = useState<string | null>(null);
+
+  const inCart = new Set(cart.map((line) => line.product_uid));
+  const sellable = (products.data?.products ?? []).filter(
+    (product) => Number(product.stock_quantity) > 0 && !inCart.has(product.uid),
+  );
+  const selected = sellable.find((product) => product.uid === productUid);
+  const options = sellable.map((product) => ({
+    value: product.uid,
+    label: `${product.name} — ${product.stock_quantity} ${product.unit} in stock`,
+  }));
+
+  const cartTotal = cart.reduce(
+    (sum, line) => sum + Number(lineTotal(line.quantity, line.unit_price)),
+    0,
+  );
+
+  const addLine = () => {
+    if (!selected) return setLineError('Pick a product.');
+    if (!(Number(quantity) > 0)) return setLineError('Enter a quantity above zero.');
+    if (Number(quantity) > Number(selected.stock_quantity)) {
+      return setLineError(`Only ${selected.stock_quantity} ${selected.unit} in stock.`);
+    }
+    if (unitPrice === '' || Number(unitPrice) < 0) return setLineError('Enter a unit price.');
+    if (selected.min_price && Number(unitPrice) < Number(selected.min_price)) {
+      return setLineError(
+        `Minimum price is ${formatCurrency(selected.min_price)} per ${selected.unit}.`,
+      );
+    }
+    setCart((lines) => [
+      ...lines,
+      { product: selected, product_uid: selected.uid, quantity, unit_price: unitPrice },
+    ]);
+    setProductUid('');
+    setQuantity('');
+    setUnitPrice('');
+    setLineError(null);
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (cart.length === 0) return;
+    checkout.mutate(
+      {
+        shopUid,
+        items: cart.map(({ product_uid, quantity: qty, unit_price }) => ({
+          product_uid,
+          quantity: qty,
+          unit_price,
+        })),
+        sold_for: soldFor.trim() || undefined,
+      },
+      { onSuccess: (response) => response.status && onDone() },
+    );
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <div className="rounded-xl border border-edge-strong p-4">
+        <div className="grid gap-4 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end">
+          <Combobox
+            label="Product"
+            hint="Active products with stock on hand."
+            value={productUid}
+            onChange={(value) => {
+              setProductUid(value);
+              setLineError(null);
+            }}
+            options={options}
+            placeholder="Search for a product…"
+          />
+          <NumberField label="Quantity" value={quantity} onChange={setQuantity} min="0.01" />
+          <NumberField
+            label="Unit price"
+            value={unitPrice}
+            onChange={setUnitPrice}
+            placeholder={selected?.min_price ? `min ${selected.min_price}` : undefined}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            onClick={addLine}
+            className="lg:mb-0.5"
+          >
+            Add
+          </Button>
+        </div>
+        {lineError && <p className="mt-2 text-sm text-rose-400">{lineError}</p>}
+      </div>
+
+      {cart.length === 0 ? (
+        <p className="text-center text-sm text-text-muted">Add products to start a sale.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-edge-strong">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-edge-strong text-xs text-text-muted">
+                <th className="px-4 py-2.5 font-medium">Product</th>
+                <th className="px-4 py-2.5 font-medium">Qty</th>
+                <th className="px-4 py-2.5 font-medium">Unit price</th>
+                <th className="px-4 py-2.5 font-medium">Total</th>
+                <th className="px-4 py-2.5">
+                  <span className="sr-only">Remove</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {cart.map((line) => (
+                <tr key={line.product_uid} className="border-b border-edge-strong last:border-0">
+                  <td className="px-4 py-2.5 font-medium text-text-secondary">
+                    {line.product.name}
+                  </td>
+                  <td className="px-4 py-2.5 text-text-secondary">
+                    {line.quantity} {line.product.unit}
+                  </td>
+                  <td className="px-4 py-2.5 text-text-secondary">
+                    {formatCurrency(line.unit_price)}
+                  </td>
+                  <td className="px-4 py-2.5 text-text-primary">
+                    {formatCurrency(lineTotal(line.quantity, line.unit_price))}
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Remove ${line.product.name}`}
+                      onClick={() =>
+                        setCart((lines) => lines.filter((l) => l.product_uid !== line.product_uid))
+                      }
+                    >
+                      <CloseIcon className="h-4 w-4" />
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={3} className="px-4 py-3 text-right text-text-muted">
+                  Total
+                </td>
+                <td colSpan={2} className="px-4 py-3 text-lg font-semibold text-text-primary">
+                  {formatCurrency(String(cartTotal))}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+
+      <TextField
+        label="Customer"
+        value={soldFor}
+        onChange={setSoldFor}
+        error={fieldErrors.sold_for}
+        placeholder="Optional — name or phone"
+      />
+
+      <Button
+        type="submit"
+        size="lg"
+        isLoading={checkout.isPending}
+        loadingText="Saving…"
+        disabled={cart.length === 0}
+        className="mt-1 self-end"
+      >
+        Complete sale
+      </Button>
+    </form>
+  );
+}
+
+function ReturnForm({
+  shopUid,
+  sale,
+  onDone,
+}: {
+  shopUid: string;
+  sale: Sale;
+  onDone: () => void;
+}) {
+  const returnSale = useReturnSale();
+  const fieldErrors = toFieldErrors(returnSale.error);
+  const remaining = (Number(sale.quantity) - Number(sale.returned_quantity)).toFixed(2);
+
+  const [quantity, setQuantity] = useState(remaining);
+  const [refund, setRefund] = useState('');
+  const [reason, setReason] = useState('');
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    returnSale.mutate(
+      {
+        shopUid,
+        saleUid: sale.uid,
+        quantity,
+        refund_amount: refund || undefined,
+        reason: reason || undefined,
+      },
+      { onSuccess: (response) => response.status && onDone() },
+    );
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <div className="rounded-lg border border-edge-strong bg-inset px-4 py-3 text-sm">
+        <p className="font-medium text-text-secondary">{sale.product.name}</p>
+        <p className="text-text-muted">
+          Sold {sale.quantity} {sale.product.unit} at {formatCurrency(sale.unit_price)} on{' '}
+          {formatDateTime(sale.sold_at)} · {remaining} {sale.product.unit} returnable
+        </p>
+      </div>
+      <NumberField
+        label="Quantity to return"
+        required
+        hint="Returned stock goes back onto the batch it was sold from."
+        value={quantity}
+        onChange={setQuantity}
+        error={fieldErrors.quantity}
+        min="0.01"
+        max={remaining}
+      />
+      <NumberField
+        label="Refund amount"
+        hint="Leave blank to refund the full price of the returned units."
+        value={refund}
+        onChange={setRefund}
+        error={fieldErrors.refund_amount}
+        placeholder={quantity ? lineTotal(quantity, sale.unit_price) : undefined}
+      />
+      <TextField label="Reason" value={reason} onChange={setReason} error={fieldErrors.reason} />
+      <Button
+        type="submit"
+        size="lg"
+        isLoading={returnSale.isPending}
+        loadingText="Saving…"
+        className="mt-1 self-end"
+      >
+        Record return
+      </Button>
+    </form>
   );
 }
