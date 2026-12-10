@@ -3,6 +3,7 @@ import { DashboardLayout } from '@components/dashboard/DashboardLayout';
 import { AppearancePage } from '@pages/dashboard/AppearancePage';
 import { AuditPage } from '@pages/dashboard/AuditPage';
 import { EmployeesPage } from '@pages/dashboard/EmployeesPage';
+import { InventoryPage } from '@pages/dashboard/InventoryPage';
 import { OrganizationsPage } from '@pages/dashboard/OrganizationsPage';
 import { OverviewPage } from '@pages/dashboard/OverviewPage';
 import { ProductsPage } from '@pages/dashboard/ProductsPage';
@@ -23,6 +24,7 @@ export function createDashboardRoutes(routes: RoutePaths): RouteObject[] {
           children: [
             { path: routes.dashboard.root, element: <OverviewPage /> },
             { path: routes.dashboard.products, element: <ProductsPage /> },
+            { path: routes.dashboard.inventory, element: <InventoryPage /> },
             { path: routes.dashboard.sales, element: <SalesPage /> },
             { path: routes.dashboard.employees, element: <EmployeesPage /> },
             { path: routes.dashboard.organizations, element: <OrganizationsPage /> },

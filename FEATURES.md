@@ -2,7 +2,7 @@
 
 ✅ = Done &nbsp;&nbsp; ⏳ = Pending (business-needed or recommended)
 
-_Last updated: 2026-10-15._
+_Last updated: 2026-12-10._
 
 ## Auth
 - ✅ Phone + password login, JWT access/refresh tokens
@@ -27,7 +27,15 @@ _Last updated: 2026-10-15._
 - ✅ Categories: search, select, or create inline
 - ✅ Products: full CRUD, image upload, activate/deactivate, search/filter, pagination
 - ✅ Owner/manager can manage; staff can view only
-- ⏳ Stock quantity is not live yet — depends on Inventory (below)
+- ✅ Stock quantity is live — kept in sync by Inventory
+
+## Inventory
+- ✅ Stock in: each delivery becomes its own batch (quantity, unit cost, carry cost, optional min. price, purchase date)
+- ✅ Stock out (damage/loss/expiry) consumes the oldest batches first (FIFO)
+- ✅ Per-batch adjustment for count corrections (can't go below 0 or above what was received)
+- ✅ Movement ledger: every change logged with type, signed quantity, balance after, note, who
+- ✅ Owner/manager can change stock; staff can view batches and movements, but not costs
+- ⏳ Stock-out by sale / purchase-return entries — come with Sales and Purchases
 
 ## Platform Admin (superuser)
 - ✅ Separate admin interface (`/admin`) with its own unlisted login URL
@@ -37,8 +45,7 @@ _Last updated: 2026-10-15._
 - ⏳ Web UI to promote a user to superuser — currently CLI-only (`app/cli/superadmin.py`)
 
 ## Not Started (business decision needed on priority)
-- ⏳ **Inventory** — stock in/out, batch tracking. Needed before Sales can work.
-- ⏳ **Sales** — recording transactions, returns. Depends on Inventory.
+- ⏳ **Sales** — recording transactions, returns. Inventory is ready; Sales can use its FIFO stock-out.
 - ⏳ **Purchases** — buying stock from suppliers, purchase returns.
 - ⏳ **Expenses** — shop expense tracking.
 - ⏳ **Audit log** — who did what, when (schema exists, nothing reads/writes it yet).
@@ -49,4 +56,4 @@ _Last updated: 2026-10-15._
 - ⏳ Automated tests on the frontend — backend has tests, frontend has none yet.
 
 ## My suggested order
-1. Inventory → 2. Sales → 3. Reports/Overview numbers → 4. Purchases & Expenses → 5. Audit log → 6. Real SMS provider → 7. Invite-by-link for staff → 8. Multi-shop switch UI → 9. S3 storage
+1. ~~Inventory~~ ✅ → 2. Sales → 3. Reports/Overview numbers → 4. Purchases & Expenses → 5. Audit log → 6. Real SMS provider → 7. Invite-by-link for staff → 8. Multi-shop switch UI → 9. S3 storage

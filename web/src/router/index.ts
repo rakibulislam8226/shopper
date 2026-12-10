@@ -13,6 +13,7 @@ export const ROUTES = {
   dashboard: {
     root: '/dashboard',
     products: '/dashboard/products',
+    inventory: '/dashboard/inventory',
     sales: '/dashboard/sales',
     employees: '/dashboard/employees',
     organizations: '/dashboard/organizations',

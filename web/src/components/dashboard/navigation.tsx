@@ -22,6 +22,7 @@ export interface NavItem {
 const paths = {
   grid: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,
   box: <path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8" />,
+  layers: <path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />,
   receipt: <path d="M5 3v18l2.5-1.5L10 21l2-1.5L14 21l2.5-1.5L19 21V3H5zM9 8h6M9 12h6M9 16h3" />,
   users: (
     <path d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
@@ -53,6 +54,7 @@ export const NAV_SECTIONS: { heading: string; items: NavItem[] }[] = [
     heading: 'Operations',
     items: [
       { label: 'Products', path: '/dashboard/products', icon: paths.box },
+      { label: 'Inventory', path: '/dashboard/inventory', icon: paths.layers },
       { label: 'Sales', path: '/dashboard/sales', icon: paths.receipt, badge: 'Soon' },
     ],
   },

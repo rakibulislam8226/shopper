@@ -24,3 +24,20 @@ const DATE_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
 export function formatDateTime(iso: string | null): string {
   return iso ? DATE_TIME_FORMATTER.format(new Date(iso)) : 'Never';
 }
+
+const DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+
+/** A `YYYY-MM-DD` calendar date for display, read as local — not UTC midnight,
+ * which would show the previous day west of Greenwich. */
+export function formatDate(isoDate: string): string {
+  const [year = 0, month = 1, day = 1] = isoDate.split('-').map(Number);
+  return DATE_FORMATTER.format(new Date(year, month - 1, day));
+}
+
+/** Today as `YYYY-MM-DD` in local time — the value an `<input type="date">` uses. */
+export function todayIsoDate(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}

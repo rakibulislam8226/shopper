@@ -1,0 +1,199 @@
+import { type ApiErrorResponse } from '@lib/apiErrors';
+import { axios } from '@plugins/axios';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { type MembershipRole } from './memberships';
+import { type ApiResponse, type PaginationMeta } from './types';
+
+/** Mirrors `app/modules/inventory/schemas.py`. Quantities and money are strings. */
+export interface InventoryProductRef {
+  uid: string;
+  name: string;
+  sku: string | null;
+  unit: string;
+}
+
+export interface InventoryBatch {
+  uid: string;
+  product: InventoryProductRef;
+  quantity: string;
+  remaining_quantity: string;
+  /** `null` for a salesman — cost is hidden from them. */
+  unit_cost: string | null;
+  carry_cost: string | null;
+  total_cost: string | null;
+  min_price: string | null;
+  purchased_at: string;
+  created_at: string;
+}
+
+export type InventoryMovementType =
+  'purchase' | 'sale' | 'sale_return' | 'purchase_return' | 'adjustment';
+
+export interface InventoryMovement {
+  uid: string;
+  product: InventoryProductRef;
+  batch_uid: string;
+  type: InventoryMovementType;
+  quantity_change: string;
+  balance_after: string;
+  note: string | null;
+  created_by_name: string;
+  created_at: string;
+}
+
+export type BatchStatusFilter = 'open' | 'depleted' | 'all';
+
+const EMPTY_META = (page: number, limit: number): PaginationMeta => ({
+  page,
+  limit,
+  total: 0,
+  total_pages: 0,
+  has_next: false,
+  has_prev: false,
+});
+
+export interface BatchesPageData {
+  batches: InventoryBatch[];
+  viewer_role: MembershipRole;
+  meta: PaginationMeta;
+}
+
+export interface BatchesQuery {
+  productUid?: string;
+  status?: BatchStatusFilter;
+  page?: number;
+  limit?: number;
+}
+
+export function useInventoryBatches(shopUid: string | null, query: BatchesQuery = {}) {
+  const { productUid, status = 'open', page = 1, limit = 10 } = query;
+
+  return useQuery({
+    queryKey: ['inventory-batches', shopUid, { productUid, status, page, limit }],
+    queryFn: async (): Promise<BatchesPageData | null> => {
+      const response = await axios.get<
+        ApiResponse<{ batches: InventoryBatch[]; viewer_role: MembershipRole }>
+      >(`/shops/${shopUid}/inventory/batches`, {
+        params: { product_uid: productUid, status, page, limit },
+      });
+      if (!response.data.data) return null;
+      return { ...response.data.data, meta: response.data.meta ?? EMPTY_META(page, limit) };
+    },
+    enabled: Boolean(shopUid),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export interface MovementsPageData {
+  movements: InventoryMovement[];
+  viewer_role: MembershipRole;
+  meta: PaginationMeta;
+}
+
+export interface MovementsQuery {
+  productUid?: string;
+  type?: InventoryMovementType;
+  page?: number;
+  limit?: number;
+}
+
+export function useInventoryMovements(shopUid: string | null, query: MovementsQuery = {}) {
+  const { productUid, type, page = 1, limit = 10 } = query;
+
+  return useQuery({
+    queryKey: ['inventory-movements', shopUid, { productUid, type, page, limit }],
+    queryFn: async (): Promise<MovementsPageData | null> => {
+      const response = await axios.get<
+        ApiResponse<{ movements: InventoryMovement[]; viewer_role: MembershipRole }>
+      >(`/shops/${shopUid}/inventory/movements`, {
+        params: { product_uid: productUid, type, page, limit },
+      });
+      if (!response.data.data) return null;
+      return { ...response.data.data, meta: response.data.meta ?? EMPTY_META(page, limit) };
+    },
+    enabled: Boolean(shopUid),
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** A stock change moves batches, the ledger, and `Product.stock_quantity`. */
+function invalidateStock(queryClient: ReturnType<typeof useQueryClient>, shopUid: string) {
+  void queryClient.invalidateQueries({ queryKey: ['inventory-batches', shopUid] });
+  void queryClient.invalidateQueries({ queryKey: ['inventory-movements', shopUid] });
+  void queryClient.invalidateQueries({ queryKey: ['products', shopUid] });
+  void queryClient.invalidateQueries({ queryKey: ['product', shopUid] });
+}
+
+export interface StockInPayload {
+  shopUid: string;
+  product_uid: string;
+  quantity: string;
+  unit_cost: string;
+  carry_cost?: string;
+  min_price?: string;
+  purchased_at?: string;
+  note?: string;
+}
+
+export function useStockIn() {
+  const queryClient = useQueryClient();
+
+  return useMutation<ApiResponse<InventoryBatch>, ApiErrorResponse, StockInPayload>({
+    mutationFn: async ({ shopUid, ...body }) => {
+      const response = await axios.post<ApiResponse<InventoryBatch>>(
+        `/shops/${shopUid}/inventory/batches`,
+        body,
+        { toast: { success: 'Stock added', error: 'Unable to add stock' } },
+      );
+      return response.data;
+    },
+    onSuccess: (_response, { shopUid }) => invalidateStock(queryClient, shopUid),
+  });
+}
+
+export interface StockOutPayload {
+  shopUid: string;
+  product_uid: string;
+  quantity: string;
+  note: string;
+}
+
+export function useStockOut() {
+  const queryClient = useQueryClient();
+
+  return useMutation<ApiResponse<unknown>, ApiErrorResponse, StockOutPayload>({
+    mutationFn: async ({ shopUid, ...body }) => {
+      const response = await axios.post<ApiResponse<unknown>>(
+        `/shops/${shopUid}/inventory/stock-out`,
+        body,
+        { toast: { success: 'Stock removed', error: 'Unable to remove stock' } },
+      );
+      return response.data;
+    },
+    onSuccess: (_response, { shopUid }) => invalidateStock(queryClient, shopUid),
+  });
+}
+
+export interface AdjustBatchPayload {
+  shopUid: string;
+  batchUid: string;
+  quantity_change: string;
+  note: string;
+}
+
+export function useAdjustBatch() {
+  const queryClient = useQueryClient();
+
+  return useMutation<ApiResponse<InventoryBatch>, ApiErrorResponse, AdjustBatchPayload>({
+    mutationFn: async ({ shopUid, batchUid, ...body }) => {
+      const response = await axios.post<ApiResponse<InventoryBatch>>(
+        `/shops/${shopUid}/inventory/batches/${batchUid}/adjust`,
+        body,
+        { toast: { success: 'Batch adjusted', error: 'Unable to adjust batch' } },
+      );
+      return response.data;
+    },
+    onSuccess: (_response, { shopUid }) => invalidateStock(queryClient, shopUid),
+  });
+}

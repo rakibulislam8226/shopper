@@ -1,0 +1,417 @@
+"""Business logic for inventory: stock in, stock out (FIFO), batch adjustments.
+
+Every quantity change goes through this module and does three things in one
+transaction: mutate ``InventoryBatch.remaining_quantity``, append an
+``InventoryMovementLog`` row, and move ``Product.stock_quantity`` by the same
+amount. The product row is locked ``FOR UPDATE`` first so concurrent writers
+serialise and the denormalised total can never drift from the batches.
+
+Read (list batches/movements) is open to any active shop member; cost fields
+are hidden from a salesman. Write is owner/manager-only.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import date
+from decimal import Decimal
+from uuid import UUID
+
+from fastapi import status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import AppError
+from app.core.logging import get_logger
+from app.db.enums import InventoryMovementType, MembershipRole
+from app.modules.inventory.models import InventoryBatch, InventoryMovementLog
+from app.modules.inventory.repository import (
+    BatchStatusFilter,
+    get_batch_by_uid,
+    lock_batch,
+    lock_open_batches_fifo,
+    lock_product,
+    lock_product_by_id,
+)
+from app.modules.inventory.repository import list_batches as list_batches_repo
+from app.modules.inventory.repository import list_movements as list_movements_repo
+from app.modules.inventory.schemas import (
+    AdjustBatchRequest,
+    BatchesListResponse,
+    InventoryBatchPublic,
+    InventoryMovementPublic,
+    InventoryProductRef,
+    MovementsListResponse,
+    StockInRequest,
+    StockOutRequest,
+    StockOutResponse,
+)
+from app.modules.memberships.models import ShopMembership
+from app.modules.memberships.repository import get_active_membership
+from app.modules.memberships.service import require_shop_manager
+from app.modules.products.models import Product
+from app.modules.products.repository import get_product_by_uid
+from app.modules.shops.models import Shop
+from app.modules.shops.repository import get_shop_by_uid
+from app.modules.users.models import User
+
+logger = get_logger(__name__)
+
+_SHOP_NOT_FOUND = "Shop not found"
+_PRODUCT_NOT_FOUND = "Product not found"
+_BATCH_NOT_FOUND = "Batch not found"
+_PRODUCT_INACTIVE = "This product is inactive. Activate it before adding stock."
+_INSUFFICIENT_STOCK = "Not enough stock: only {available} {unit} available"
+_ADJUST_BELOW_ZERO = "This batch only has {remaining} left — can't remove {requested}"
+_ADJUST_ABOVE_RECEIVED = (
+    "A batch can't hold more than it was received with ({quantity}). "
+    "Record extra stock as a new stock-in instead."
+)
+_AMOUNT_TOO_LARGE = "This amount is too large"
+
+# Numeric(12, 2): anything at or above 10^10 doesn't fit.
+_NUMERIC_LIMIT = Decimal("10000000000")
+
+
+def allocate_fifo(
+    open_batches: Sequence[tuple[int, Decimal]], quantity: Decimal
+) -> list[tuple[int, Decimal]]:
+    """Split ``quantity`` across ``(batch_id, remaining)`` pairs, oldest first.
+
+    ``open_batches`` must already be in FIFO order. Returns ``(batch_id, take)``
+    for each batch touched. Raises ``ValueError`` if the batches don't hold
+    enough — callers check availability first, so this is a guard, not a path.
+    """
+    if quantity <= 0:
+        raise ValueError("quantity must be positive")
+
+    allocations: list[tuple[int, Decimal]] = []
+    outstanding = quantity
+    for batch_id, remaining in open_batches:
+        if outstanding <= 0:
+            break
+        if remaining <= 0:
+            continue
+        take = min(remaining, outstanding)
+        allocations.append((batch_id, take))
+        outstanding -= take
+
+    if outstanding > 0:
+        raise ValueError("insufficient stock")
+    return allocations
+
+
+async def _require_member(
+    db: AsyncSession, *, shop_uid: UUID, user_id: int
+) -> tuple[Shop, ShopMembership]:
+    shop = await get_shop_by_uid(db, shop_uid)
+    if shop is None:
+        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
+    membership = await get_active_membership(db, user_id=user_id, shop_id=shop.id)
+    if membership is None:
+        raise AppError(_SHOP_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
+    return shop, membership
+
+
+def _product_ref(product: Product) -> InventoryProductRef:
+    return InventoryProductRef(
+        uid=product.uid, name=product.name, sku=product.sku, unit=product.unit
+    )
+
+
+def _batch_public(
+    batch: InventoryBatch, product: Product, *, show_cost: bool
+) -> InventoryBatchPublic:
+    return InventoryBatchPublic(
+        uid=batch.uid,
+        product=_product_ref(product),
+        quantity=batch.quantity,
+        remaining_quantity=batch.remaining_quantity,
+        unit_cost=batch.unit_cost if show_cost else None,
+        carry_cost=batch.carry_cost if show_cost else None,
+        total_cost=batch.total_unit_cost if show_cost else None,
+        min_price=batch.min_price,
+        purchased_at=batch.purchased_at,
+        created_at=batch.created_at,
+    )
+
+
+def _movement_public(
+    movement: InventoryMovementLog, product: Product, batch_uid: UUID, created_by_name: str
+) -> InventoryMovementPublic:
+    return InventoryMovementPublic(
+        uid=movement.uid,
+        product=_product_ref(product),
+        batch_uid=batch_uid,
+        type=movement.type,
+        quantity_change=movement.quantity_change,
+        balance_after=movement.balance_after,
+        note=movement.note,
+        created_by_name=created_by_name,
+        created_at=movement.created_at,
+    )
+
+
+def _ensure_fits(value: Decimal, field: str) -> None:
+    if value >= _NUMERIC_LIMIT:
+        raise AppError(
+            _AMOUNT_TOO_LARGE, status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, field=field
+        )
+
+
+async def _resolve_product_id(
+    db: AsyncSession, *, shop_id: int, product_uid: UUID | None
+) -> int | None:
+    if product_uid is None:
+        return None
+    row = await get_product_by_uid(db, shop_id=shop_id, uid=product_uid)
+    if row is None:
+        raise AppError(
+            _PRODUCT_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND, field="product_uid"
+        )
+    return row[0].id
+
+
+def _add_movement(
+    db: AsyncSession,
+    *,
+    batch: InventoryBatch,
+    movement_type: InventoryMovementType,
+    quantity_change: Decimal,
+    note: str | None,
+    user_id: int,
+) -> InventoryMovementLog:
+    movement = InventoryMovementLog(
+        shop_id=batch.shop_id,
+        product_id=batch.product_id,
+        inventory_batch_id=batch.id,
+        type=movement_type,
+        quantity_change=quantity_change,
+        balance_after=batch.remaining_quantity,
+        note=note,
+        created_by_user_id=user_id,
+    )
+    db.add(movement)
+    return movement
+
+
+async def list_batches(
+    db: AsyncSession,
+    *,
+    shop_uid: UUID,
+    user_id: int,
+    product_uid: UUID | None,
+    status_filter: BatchStatusFilter,
+    page: int,
+    limit: int,
+) -> tuple[BatchesListResponse, int]:
+    shop, membership = await _require_member(db, shop_uid=shop_uid, user_id=user_id)
+    product_id = await _resolve_product_id(db, shop_id=shop.id, product_uid=product_uid)
+    rows, total = await list_batches_repo(
+        db, shop_id=shop.id, product_id=product_id, status=status_filter, page=page, limit=limit
+    )
+    show_cost = membership.role != MembershipRole.SALESMAN
+    return (
+        BatchesListResponse(
+            batches=[_batch_public(b, p, show_cost=show_cost) for b, p in rows],
+            viewer_role=membership.role,
+        ),
+        total,
+    )
+
+
+async def list_movements(
+    db: AsyncSession,
+    *,
+    shop_uid: UUID,
+    user_id: int,
+    product_uid: UUID | None,
+    movement_type: InventoryMovementType | None,
+    page: int,
+    limit: int,
+) -> tuple[MovementsListResponse, int]:
+    shop, membership = await _require_member(db, shop_uid=shop_uid, user_id=user_id)
+    product_id = await _resolve_product_id(db, shop_id=shop.id, product_uid=product_uid)
+    rows, total = await list_movements_repo(
+        db,
+        shop_id=shop.id,
+        product_id=product_id,
+        movement_type=movement_type,
+        page=page,
+        limit=limit,
+    )
+    return (
+        MovementsListResponse(
+            movements=[_movement_public(m, p, b.uid, u.name) for m, p, b, u in rows],
+            viewer_role=membership.role,
+        ),
+        total,
+    )
+
+
+async def stock_in(
+    db: AsyncSession, *, shop_uid: UUID, user_id: int, payload: StockInRequest
+) -> InventoryBatchPublic:
+    shop, _membership = await require_shop_manager(db, shop_uid=shop_uid, user_id=user_id)
+
+    product = await lock_product(db, shop_id=shop.id, uid=payload.product_uid)
+    if product is None:
+        raise AppError(
+            _PRODUCT_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND, field="product_uid"
+        )
+    if not product.is_active:
+        raise AppError(_PRODUCT_INACTIVE, status_code=status.HTTP_409_CONFLICT, field="product_uid")
+
+    total_cost = payload.unit_cost * payload.quantity + payload.carry_cost
+    _ensure_fits(total_cost, "unit_cost")
+    new_stock = product.stock_quantity + payload.quantity
+    _ensure_fits(new_stock, "quantity")
+
+    batch = InventoryBatch(
+        shop_id=shop.id,
+        product_id=product.id,
+        quantity=payload.quantity,
+        remaining_quantity=payload.quantity,
+        unit_cost=payload.unit_cost,
+        carry_cost=payload.carry_cost,
+        total_unit_cost=total_cost,
+        min_price=payload.min_price,
+        purchased_at=payload.purchased_at or date.today(),
+        added_by_user_id=user_id,
+    )
+    db.add(batch)
+    await db.flush()
+
+    _add_movement(
+        db,
+        batch=batch,
+        movement_type=InventoryMovementType.PURCHASE,
+        quantity_change=payload.quantity,
+        note=payload.note,
+        user_id=user_id,
+    )
+    product.stock_quantity = new_stock
+    await db.commit()
+    await db.refresh(batch)
+
+    logger.info(
+        "inventory_stock_in",
+        shop_uid=str(shop.uid),
+        product_uid=str(product.uid),
+        batch_uid=str(batch.uid),
+        quantity=str(payload.quantity),
+    )
+    return _batch_public(batch, product, show_cost=True)
+
+
+async def adjust_batch(
+    db: AsyncSession,
+    *,
+    shop_uid: UUID,
+    batch_uid: UUID,
+    user_id: int,
+    payload: AdjustBatchRequest,
+) -> InventoryBatchPublic:
+    shop, _membership = await require_shop_manager(db, shop_uid=shop_uid, user_id=user_id)
+
+    found = await get_batch_by_uid(db, shop_id=shop.id, uid=batch_uid)
+    if found is None:
+        raise AppError(_BATCH_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND)
+
+    # Lock order is always product → batch, matching stock_in/stock_out.
+    product = await lock_product_by_id(db, product_id=found.product_id)
+    batch = await lock_batch(db, batch_id=found.id)
+
+    change = payload.quantity_change
+    new_remaining = batch.remaining_quantity + change
+    if new_remaining < 0:
+        raise AppError(
+            _ADJUST_BELOW_ZERO.format(remaining=batch.remaining_quantity, requested=-change),
+            status_code=status.HTTP_409_CONFLICT,
+            field="quantity_change",
+        )
+    if new_remaining > batch.quantity:
+        raise AppError(
+            _ADJUST_ABOVE_RECEIVED.format(quantity=batch.quantity),
+            status_code=status.HTTP_409_CONFLICT,
+            field="quantity_change",
+        )
+
+    batch.remaining_quantity = new_remaining
+    product.stock_quantity = product.stock_quantity + change
+    _add_movement(
+        db,
+        batch=batch,
+        movement_type=InventoryMovementType.ADJUSTMENT,
+        quantity_change=change,
+        note=payload.note,
+        user_id=user_id,
+    )
+    await db.commit()
+    await db.refresh(batch)
+
+    logger.info(
+        "inventory_batch_adjusted",
+        shop_uid=str(shop.uid),
+        batch_uid=str(batch.uid),
+        quantity_change=str(change),
+    )
+    return _batch_public(batch, product, show_cost=True)
+
+
+async def stock_out(
+    db: AsyncSession, *, shop_uid: UUID, user_id: int, payload: StockOutRequest
+) -> StockOutResponse:
+    shop, _membership = await require_shop_manager(db, shop_uid=shop_uid, user_id=user_id)
+
+    product = await lock_product(db, shop_id=shop.id, uid=payload.product_uid)
+    if product is None:
+        raise AppError(
+            _PRODUCT_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND, field="product_uid"
+        )
+
+    batches = await lock_open_batches_fifo(db, shop_id=shop.id, product_id=product.id)
+    available = sum((b.remaining_quantity for b in batches), Decimal("0"))
+    if available < payload.quantity:
+        raise AppError(
+            _INSUFFICIENT_STOCK.format(available=available, unit=product.unit),
+            status_code=status.HTTP_409_CONFLICT,
+            field="quantity",
+        )
+
+    by_id = {b.id: b for b in batches}
+    allocations = allocate_fifo([(b.id, b.remaining_quantity) for b in batches], payload.quantity)
+
+    movements: list[tuple[InventoryMovementLog, InventoryBatch]] = []
+    for batch_id, take in allocations:
+        batch = by_id[batch_id]
+        batch.remaining_quantity = batch.remaining_quantity - take
+        movement = _add_movement(
+            db,
+            batch=batch,
+            movement_type=InventoryMovementType.ADJUSTMENT,
+            quantity_change=-take,
+            note=payload.note,
+            user_id=user_id,
+        )
+        movements.append((movement, batch))
+
+    product.stock_quantity = product.stock_quantity - payload.quantity
+    await db.commit()
+    for movement, _batch in movements:
+        await db.refresh(movement)
+
+    user = await db.get(User, user_id)
+    created_by_name = user.name if user else ""
+
+    logger.info(
+        "inventory_stock_out",
+        shop_uid=str(shop.uid),
+        product_uid=str(product.uid),
+        quantity=str(payload.quantity),
+        batches=len(allocations),
+    )
+    return StockOutResponse(
+        product_uid=product.uid,
+        stock_quantity=product.stock_quantity,
+        movements=[_movement_public(m, product, b.uid, created_by_name) for m, b in movements],
+    )
