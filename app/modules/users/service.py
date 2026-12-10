@@ -24,13 +24,15 @@ from app.core.security import (
     verify_password,
 )
 from app.db.enums import ShopStatus
-from app.modules.memberships.repository import get_active_membership
+from app.modules.memberships.repository import get_active_membership, list_user_shops
 from app.modules.shops.repository import get_shop_by_uid
 from app.modules.users.models import User
 from app.modules.users.repository import get_user_by_phone, get_user_by_uid
 from app.modules.users.schemas import (
     ForgotPasswordRequest,
     LoginResponse,
+    MyShop,
+    MyShopsResponse,
     RefreshResponse,
     ResetPasswordRequest,
     SwitchActiveShopResponse,
@@ -167,6 +169,17 @@ async def refresh(db: AsyncSession, refresh_token: str) -> RefreshResponse:
     tokens = await issue_tokens(user)
     logger.info("refresh_succeeded", user_uid=subject)
     return RefreshResponse(tokens=tokens)
+
+
+async def list_my_shops(db: AsyncSession, user: User) -> MyShopsResponse:
+    """The shops the caller can switch between (and the one currently active)."""
+    rows = await list_user_shops(db, user_id=user.id)
+    shops = [
+        MyShop(uid=shop.uid, name=shop.name, logo=shop.logo, status=shop.status, role=m.role)
+        for m, shop in rows
+    ]
+    active_uid = user.active_shop.uid if user.active_shop is not None else None
+    return MyShopsResponse(shops=shops, active_shop_uid=active_uid)
 
 
 async def switch_active_shop(

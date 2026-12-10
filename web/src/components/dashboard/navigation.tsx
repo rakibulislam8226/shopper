@@ -14,6 +14,8 @@ export interface NavItem {
   icon: ReactNode;
   /** Shown as a muted chip; marks a section whose backend does not exist yet. */
   badge?: string;
+  /** Hidden unless the user belongs to more than one shop. */
+  requiresMultipleShops?: boolean;
   /** Nested items shown when this row is expanded. Presence makes it a parent. */
   children?: NavItem[];
 }
@@ -70,7 +72,7 @@ export const NAV_SECTIONS: { heading: string; items: NavItem[] }[] = [
         label: 'Organizations',
         path: '/dashboard/organizations',
         icon: paths.building,
-        badge: 'Soon',
+        requiresMultipleShops: true,
       },
       { label: 'Audit log', path: '/dashboard/audit', icon: paths.scroll },
     ],

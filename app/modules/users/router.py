@@ -52,6 +52,15 @@ async def refresh(
     )
 
 
+@router.get("/me/shops", summary="List the shops the caller belongs to")
+async def list_my_shops(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> JSONResponse:
+    result = await service.list_my_shops(db, current_user)
+    return success_response(data=result.model_dump(mode="json"), status_code=status.HTTP_200_OK)
+
+
 @router.post("/active-shop", summary="Switch the caller's active shop")
 async def switch_active_shop(
     payload: SwitchActiveShopRequest,

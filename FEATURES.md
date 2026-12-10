@@ -14,7 +14,7 @@ _Last updated: 2026-12-10._
 - ✅ Shop profile view/edit, logo upload, document upload
 - ✅ Shop lifecycle: PENDING → ACTIVE/SUSPENDED/REJECTED/REMOVED
 - ✅ Dashboard locked for owner/manager/staff until shop is ACTIVE ("contact admin" notice shown instead)
-- ⏳ Multi-shop switch UI — a user can belong to more than one shop in the database, but there's no screen to switch between them
+- ✅ Multi-shop switch — a shop switcher in the sidebar and an Organizations page, both shown only to users who belong to two or more shops; shops under review/suspended are listed but can't be selected; switching clears cached data so nothing from the previous shop is shown
 
 ## Employees (staff management)
 - ✅ Add employee (owner adds manager/staff; manager adds staff only)
@@ -92,4 +92,4 @@ _Last updated: 2026-12-10._
 - ⏳ Automated tests on the frontend — backend has tests, frontend has none yet.
 
 ## My suggested order
-1. ~~Inventory~~ ✅ → 2. ~~Sales~~ ✅ → 3. ~~Reports/Overview numbers~~ ✅ → 4. ~~Purchases & Expenses~~ ✅ → 5. ~~Audit log~~ ✅ → 6. Real SMS provider → 7. ~~Invite-by-link for staff~~ ✅ → 8. Multi-shop switch UI → 9. S3 storage
+1. ~~Inventory~~ ✅ → 2. ~~Sales~~ ✅ → 3. ~~Reports/Overview numbers~~ ✅ → 4. ~~Purchases & Expenses~~ ✅ → 5. ~~Audit log~~ ✅ → 6. Real SMS provider → 7. ~~Invite-by-link for staff~~ ✅ → 8. ~~Multi-shop switch UI~~ ✅ → 9. S3 storage

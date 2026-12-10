@@ -1,13 +1,16 @@
+import { useMyShops } from '@api/auth';
 import { BrandLogo } from '@components/layout/BrandLogo';
 import { Button } from '@components/ui/Button';
 import { ChevronDownIcon } from '@components/ui/icons';
 import { cn } from '@lib/cn';
 import { clearStoredSession } from '@lib/session';
 import { useAuthStore } from '@stores/auth';
+import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import { NAV_SECTIONS, type NavItem } from './navigation';
+import { ShopSwitcher } from './ShopSwitcher';
 
 /** Wrapper giving every nav glyph the same size and stroke. */
 function NavIcon({ children }: { children: ReactNode }) {
@@ -65,6 +68,12 @@ export function Sidebar({
   const navigate = useNavigate();
   const location = useLocation();
   const name = useAuthStore((state) => state.name);
+  const queryClient = useQueryClient();
+  const hasManyShops = (useMyShops().data?.shops.length ?? 0) > 1;
+  const sections = NAV_SECTIONS.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => !item.requiresMultipleShops || hasManyShops),
+  })).filter((section) => section.items.length > 0);
 
   const [openLabels, setOpenLabels] = useState<Set<string>>(
     () =>
@@ -86,6 +95,9 @@ export function Sidebar({
   const handleSignOut = () => {
     onNavigate?.();
     clearStoredSession();
+    // Cached data (shop list included) belongs to this user; the next one
+    // to sign in on this tab must not see it.
+    queryClient.clear();
     void navigate('/', { replace: true });
   };
 
@@ -108,8 +120,14 @@ export function Sidebar({
         <BrandLogo iconOnly={collapsed} />
       </div>
 
+      {hasManyShops && (
+        <div className="pt-4">
+          <ShopSwitcher collapsed={collapsed} onSwitched={onNavigate} />
+        </div>
+      )}
+
       <nav className={`flex-1 space-y-6 overflow-y-auto py-5 ${collapsed ? 'px-2' : 'px-3'}`}>
-        {NAV_SECTIONS.map((section) => (
+        {sections.map((section) => (
           <div key={section.heading}>
             {collapsed ? (
               // A heading has nothing to say without its labels; the divider

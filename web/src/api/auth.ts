@@ -1,7 +1,8 @@
 import { type Shop } from '@api/shops';
 import { type ApiErrorResponse } from '@lib/apiErrors';
 import { axios } from '@plugins/axios';
-import { useMutation } from '@tanstack/react-query';
+import { useAuthStore } from '@stores/auth';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { type ApiResponse } from './types';
 
@@ -138,4 +139,66 @@ export function useSwitchActiveShop() {
       return response.data;
     },
   });
+}
+
+/** Mirrors `MyShop` in `app/modules/users/schemas.py`. */
+export interface MyShop {
+  uid: string;
+  name: string;
+  logo: string | null;
+  status: Shop['status'];
+  role: 'owner' | 'manager' | 'salesman';
+}
+
+export interface MyShopsData {
+  shops: MyShop[];
+  active_shop_uid: string | null;
+}
+
+export const MY_SHOPS_KEY = ['my-shops'] as const;
+
+/**
+ * GET /api/users/me/shops — the shops the caller is an active member of.
+ * Drives the shop switcher, which only appears when there is more than one.
+ */
+export function useMyShops(enabled = true) {
+  return useQuery({
+    queryKey: MY_SHOPS_KEY,
+    queryFn: async (): Promise<MyShopsData> => {
+      const response = await axios.get<ApiResponse<MyShopsData>>('/users/me/shops');
+      return response.data.data ?? { shops: [], active_shop_uid: null };
+    },
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * Switches the active shop, then points the app at it: the store's
+ * `activeShopUid` changes and every cached query is dropped, so no screen can
+ * show the previous shop's numbers under the new shop's name.
+ */
+export function useSwitchShop() {
+  const switchShop = useSwitchActiveShop();
+  const queryClient = useQueryClient();
+  const setActiveShopUid = useAuthStore((state) => state.setActiveShopUid);
+
+  const switchTo = (shopUid: string, onSwitched?: () => void) =>
+    switchShop.mutate(
+      { shop_uid: shopUid },
+      {
+        onSuccess: (response) => {
+          const uid = response.data?.user.active_shop?.uid;
+          if (!uid) return;
+          queryClient.removeQueries({
+            predicate: (query) => query.queryKey[0] !== MY_SHOPS_KEY[0],
+          });
+          setActiveShopUid(uid);
+          void queryClient.invalidateQueries({ queryKey: MY_SHOPS_KEY });
+          onSwitched?.();
+        },
+      },
+    );
+
+  return { switchTo, isPending: switchShop.isPending, pendingUid: switchShop.variables?.shop_uid };
 }

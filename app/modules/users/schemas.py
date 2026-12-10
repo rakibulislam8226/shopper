@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.db.enums import MembershipRole, ShopStatus
+
 if TYPE_CHECKING:
     from app.modules.shops.schemas import ShopPublic
 
@@ -117,3 +119,20 @@ class ResetPasswordRequest(BaseModel):
         if self.new_password != self.confirm_password:
             raise ValueError("Password and confirm password do not match")
         return self
+
+
+class MyShop(BaseModel):
+    """One shop the caller belongs to, for the shop switcher."""
+
+    uid: UUID
+    name: str
+    logo: str | None
+    status: ShopStatus
+    role: MembershipRole
+
+
+class MyShopsResponse(BaseModel):
+    """Payload for `GET /api/users/me/shops`, sorted by shop name."""
+
+    shops: list[MyShop]
+    active_shop_uid: UUID | None

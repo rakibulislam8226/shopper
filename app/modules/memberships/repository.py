@@ -7,7 +7,7 @@ from decimal import Decimal
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.enums import MembershipRole, MembershipStatus
+from app.db.enums import MembershipRole, MembershipStatus, ShopStatus
 from app.modules.memberships.models import ShopMembership
 from app.modules.sales.models import SaleTransaction
 from app.modules.shops.models import Shop
@@ -145,3 +145,19 @@ async def get_user_organizations(
     for user_id, shop, role in result.all():
         organizations.setdefault(user_id, []).append((shop, role))
     return organizations
+
+
+async def list_user_shops(db: AsyncSession, *, user_id: int) -> list[tuple[ShopMembership, Shop]]:
+    """Every shop the user is an ACTIVE member of, by name. Removed shops are left out."""
+    result = await db.execute(
+        select(ShopMembership, Shop)
+        .join(Shop, Shop.id == ShopMembership.shop_id)
+        .where(
+            ShopMembership.user_id == user_id,
+            ShopMembership.status == MembershipStatus.ACTIVE,
+            Shop.status != ShopStatus.REMOVED,
+            Shop.deleted_at.is_(None),
+        )
+        .order_by(func.lower(Shop.name), Shop.id)
+    )
+    return [(membership, shop) for membership, shop in result.tuples().all()]
