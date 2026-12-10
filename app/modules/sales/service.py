@@ -129,7 +129,7 @@ async def checkout(
     sold_for = (payload.sold_for or "").strip() or None
     if len({item.product_uid for item in payload.items}) != len(payload.items):
         raise AppError(
-            _DUPLICATE_PRODUCT, status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, field="items"
+            _DUPLICATE_PRODUCT, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, field="items"
         )
 
     # Lock products in a fixed order so two overlapping checkouts can't deadlock.
@@ -176,7 +176,7 @@ async def checkout(
             if total >= _NUMERIC_LIMIT:
                 raise AppError(
                     _AMOUNT_TOO_LARGE,
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     field="items",
                 )
 

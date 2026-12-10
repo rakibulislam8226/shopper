@@ -47,6 +47,15 @@ _Last updated: 2026-12-10._
 - ✅ Anyone in the shop can sell; staff see only their own sales; only owner/manager can process returns
 - ⏳ Printable receipt / invoice grouping — a checkout isn't stored as one receipt yet (needs a schema change)
 
+## Dashboard overview (reports)
+- ✅ Period picker: today / last 7 days / last 30 days, in the user's own time zone
+- ✅ Net sales (gross − refunds), sales count, units sold — same numbers as the Sales page
+- ✅ Gross profit and cost of goods (from each batch's real cost), stock value at cost — owner/manager only
+- ✅ Daily net sales chart, top 5 products, low stock list (active products at or below 5 units), active staff
+- ✅ Staff see their own sales figures and no cost/profit numbers
+- ⏳ Per-product low-stock level — threshold is a fixed 5 units for now (a per-product setting needs a schema change)
+- ⏳ Downloadable reports (CSV/PDF), custom date ranges
+
 ## Platform Admin (superuser)
 - ✅ Separate admin interface (`/admin`) with its own unlisted login URL
 - ✅ Review & manage every organization: approve / reject / suspend / reactivate / remove
@@ -58,11 +67,10 @@ _Last updated: 2026-12-10._
 - ⏳ **Purchases** — buying stock from suppliers, purchase returns.
 - ⏳ **Expenses** — shop expense tracking.
 - ⏳ **Audit log** — who did what, when (schema exists, nothing reads/writes it yet).
-- ⏳ **Reports/Overview numbers** — today's sales, revenue, low stock on the dashboard home — Sales + Inventory are ready.
 
 ## Recommended, not yet requested
 - ⏳ Real file storage (S3) — only local disk works today; fine for one server, not for scaling or multiple deployments.
 - ⏳ Automated tests on the frontend — backend has tests, frontend has none yet.
 
 ## My suggested order
-1. ~~Inventory~~ ✅ → 2. ~~Sales~~ ✅ → 3. Reports/Overview numbers → 4. Purchases & Expenses → 5. Audit log → 6. Real SMS provider → 7. Invite-by-link for staff → 8. Multi-shop switch UI → 9. S3 storage
+1. ~~Inventory~~ ✅ → 2. ~~Sales~~ ✅ → 3. ~~Reports/Overview numbers~~ ✅ → 4. Purchases & Expenses → 5. Audit log → 6. Real SMS provider → 7. Invite-by-link for staff → 8. Multi-shop switch UI → 9. S3 storage

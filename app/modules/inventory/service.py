@@ -154,7 +154,7 @@ def _movement_public(
 def _ensure_fits(value: Decimal, field: str) -> None:
     if value >= _NUMERIC_LIMIT:
         raise AppError(
-            _AMOUNT_TOO_LARGE, status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, field=field
+            _AMOUNT_TOO_LARGE, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, field=field
         )
 
 

@@ -1,38 +1,178 @@
+import { type Overview, useOverview } from '@api/reports';
+import { useSales } from '@api/sales';
+import { DailySalesChart } from '@components/dashboard/DailySalesChart';
 import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
-import {
-  BoxIcon,
-  type IconProps,
-  RevenueIcon,
-  TrendUpIcon,
-  UsersIcon,
-} from '@components/ui/icons';
+import { ButtonLink } from '@components/ui/Button';
+import { BoxIcon, CoinsIcon, type IconProps, RevenueIcon, TrendUpIcon } from '@components/ui/icons';
+import { Select, type SelectOption } from '@components/ui/Select';
+import { formatCurrency, formatDateTime } from '@lib/format';
 import { useAuthStore } from '@stores/auth';
-import { type ComponentType } from 'react';
+import { type ComponentType, type ReactNode, useState } from 'react';
 
-/**
- * Landing screen for a signed-in user.
- *
- * The metric tiles render as unavailable rather than showing invented numbers:
- * none of the reporting endpoints exist yet, and a dashboard that displays
- * plausible fiction is worse than one that admits it has nothing — someone
- * eventually screenshots it into a status update.
- */
+const LOW_STOCK_THRESHOLD = 5;
 
-interface Metric {
-  label: string;
-  hint: string;
-  icon: ComponentType<IconProps>;
-}
-
-const METRICS: Metric[] = [
-  { label: "Today's sales", hint: 'Awaiting the sales endpoint', icon: TrendUpIcon },
-  { label: 'Revenue today', hint: 'Awaiting the sales endpoint', icon: RevenueIcon },
-  { label: 'Low stock items', hint: 'Awaiting the products endpoint', icon: BoxIcon },
-  { label: 'Active staff', hint: 'Awaiting the memberships endpoint', icon: UsersIcon },
+const PERIOD_OPTIONS: SelectOption<'1' | '7' | '30'>[] = [
+  { value: '1', label: 'Today' },
+  { value: '7', label: 'Last 7 days' },
+  { value: '30', label: 'Last 30 days' },
 ];
 
-function MetricCard({ label, hint, icon: Icon }: Metric) {
+/**
+ * Landing screen: the active shop's numbers for a chosen period. Every
+ * figure comes from `GET /shops/{uid}/reports/overview`; a salesman sees
+ * their own sales only and no cost figures.
+ */
+export function OverviewPage() {
+  const name = useAuthStore((state) => state.name);
+  const activeShopUid = useAuthStore((state) => state.activeShopUid);
+  const [period, setPeriod] = useState<'1' | '7' | '30'>('1');
+
+  return (
+    <div className="mx-auto max-w-7xl">
+      <PageHeader
+        title={`Welcome back, ${name ?? 'there'}`}
+        description="Your shop's sales and stock at a glance."
+        actions={
+          activeShopUid ? (
+            <div className="w-40">
+              <Select size="sm" value={period} onChange={setPeriod} options={PERIOD_OPTIONS} />
+            </div>
+          ) : undefined
+        }
+      />
+      {activeShopUid ? (
+        <OverviewSection shopUid={activeShopUid} days={Number(period)} />
+      ) : (
+        <EmptySection
+          title="No active shop"
+          description="Select a shop from the switcher to see its numbers."
+        />
+      )}
+    </div>
+  );
+}
+
+function OverviewSection({ shopUid, days }: { shopUid: string; days: number }) {
+  const { data, isLoading, isError } = useOverview(shopUid, days, LOW_STOCK_THRESHOLD);
+
+  if (isError) return <p className="text-sm text-rose-400">Unable to load the overview.</p>;
+  if (isLoading && !data) return <p className="text-sm text-text-muted">Loading overview…</p>;
+  if (!data) return null;
+
+  const isSalesman = data.viewer_role === 'salesman';
+  const periodLabel = days === 1 ? 'today' : `in the last ${days} days`;
+
+  return (
+    <div className="flex flex-col gap-6">
+      {isSalesman && (
+        <p className="-mt-3 text-xs text-text-muted">Sales figures show the sales you recorded.</p>
+      )}
+
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard
+          label="Net sales"
+          value={formatCurrency(data.totals.net_amount)}
+          hint={`${formatCurrency(data.totals.gross_amount)} gross − ${formatCurrency(data.totals.refunded_amount)} refunds`}
+          icon={RevenueIcon}
+        />
+        <MetricCard
+          label="Sales"
+          value={String(data.totals.sales_count)}
+          hint={`${data.totals.items_sold} units sold ${periodLabel}`}
+          icon={TrendUpIcon}
+        />
+        {data.totals.gross_profit !== null ? (
+          <MetricCard
+            label="Gross profit"
+            value={formatCurrency(data.totals.gross_profit)}
+            hint={`After ${formatCurrency(data.totals.cost_of_goods ?? '0')} cost of goods`}
+            icon={CoinsIcon}
+          />
+        ) : (
+          <MetricCard
+            label="Average sale"
+            value={
+              data.totals.sales_count > 0
+                ? formatCurrency(String(Number(data.totals.net_amount) / data.totals.sales_count))
+                : '—'
+            }
+            hint="Net sales per sale row"
+            icon={CoinsIcon}
+          />
+        )}
+        <MetricCard
+          label="Low stock items"
+          value={String(data.low_stock_count)}
+          hint={`Active products at or below ${Number(data.low_stock_threshold)} units`}
+          icon={BoxIcon}
+        />
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Panel
+          className="lg:col-span-2"
+          title={days === 1 ? 'Recent sales' : 'Daily net sales'}
+          action={
+            <ButtonLink to="/dashboard/sales" variant="ghost" size="sm">
+              View sales
+            </ButtonLink>
+          }
+        >
+          {days === 1 ? (
+            <RecentSales shopUid={shopUid} />
+          ) : data.totals.sales_count === 0 ? (
+            <EmptyNote>No sales {periodLabel}.</EmptyNote>
+          ) : (
+            <DailySalesChart points={data.daily} />
+          )}
+        </Panel>
+
+        <Panel
+          title="Low stock"
+          action={
+            <ButtonLink to="/dashboard/inventory" variant="ghost" size="sm">
+              Inventory
+            </ButtonLink>
+          }
+        >
+          <LowStockList overview={data} />
+        </Panel>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Panel className="lg:col-span-2" title={`Top products ${periodLabel}`}>
+          <TopProductsList overview={data} />
+        </Panel>
+
+        <Panel title="Shop snapshot">
+          <dl className="space-y-3 text-sm">
+            {data.inventory_value !== null && (
+              <SnapshotRow
+                label="Stock value (at cost)"
+                value={formatCurrency(data.inventory_value)}
+              />
+            )}
+            <SnapshotRow label="Active staff" value={String(data.active_staff)} />
+            <SnapshotRow label="Time zone" value={data.timezone} />
+          </dl>
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
+function MetricCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  icon: ComponentType<IconProps>;
+}) {
   return (
     <article className="rounded-2xl border border-edge-strong bg-card p-5">
       <div className="mb-3 flex items-center justify-between">
@@ -41,70 +181,142 @@ function MetricCard({ label, hint, icon: Icon }: Metric) {
           <Icon strokeWidth={1.6} className="h-4 w-4" />
         </span>
       </div>
-      <p className="text-2xl font-semibold text-text-faint">—</p>
-      <p className="mt-1 text-xs text-text-faint">{hint}</p>
+      <p className="text-2xl font-semibold text-text-primary">{value}</p>
+      <p className="mt-1 truncate text-xs text-text-muted" title={hint}>
+        {hint}
+      </p>
     </article>
   );
 }
 
-export function OverviewPage() {
-  const name = useAuthStore((state) => state.name);
+function Panel({
+  title,
+  action,
+  className,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`rounded-2xl border border-edge-strong bg-card p-5 ${className ?? ''}`}>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-text-secondary">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function EmptyNote({ children }: { children: ReactNode }) {
+  return <p className="py-8 text-center text-sm text-text-muted">{children}</p>;
+}
+
+function SnapshotRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <dt className="text-text-muted">{label}</dt>
+      <dd className="truncate font-medium text-text-secondary">{value}</dd>
+    </div>
+  );
+}
+
+function RecentSales({ shopUid }: { shopUid: string }) {
+  const { data } = useSales(shopUid, { limit: 5 });
+  const sales = data?.sales ?? [];
+  if (sales.length === 0) return <EmptyNote>No sales recorded yet.</EmptyNote>;
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <PageHeader
-        title={`Welcome back, ${name ?? 'there'}`}
-        description="Your organizations, inventory and sales at a glance."
-      />
-
-      <div className="mb-6 flex items-start gap-3 rounded-xl border border-brand-ring bg-brand-soft px-4 py-3">
-        <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-brand" aria-hidden="true" />
-        <p className="text-sm text-text-secondary">
-          <span className="font-medium text-text-primary">Frontend preview.</span> Authentication
-          is live; the reporting, product and sales endpoints are not built yet, so every figure
-          below reads as unavailable rather than showing sample data.
-        </p>
-      </div>
-
-      <section className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {METRICS.map((metric) => (
-          <MetricCard key={metric.label} {...metric} />
-        ))}
-      </section>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <section className="lg:col-span-2">
-          <h2 className="mb-3 text-sm font-semibold text-text-secondary">Recent sales</h2>
-          <EmptySection
-            title="No sales to show"
-            description="Once the sales module ships, the latest transactions for your organization will appear here."
-          />
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-sm font-semibold text-text-secondary">Account</h2>
-          <div className="rounded-2xl border border-edge-strong bg-card p-5">
-            <dl className="space-y-3 text-sm">
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-text-muted">Signed in as</dt>
-                <dd className="truncate font-medium text-text-secondary">{name}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-text-muted">Session</dt>
-                <dd className="font-medium text-emerald-400">Active</dd>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-text-muted">Token renewal</dt>
-                <dd className="font-medium text-text-secondary">Automatic</dd>
-              </div>
-            </dl>
-            <p className="mt-4 border-t border-edge pt-4 text-xs leading-relaxed text-text-faint">
-              Your access token refreshes in the background. You stay signed in until the refresh
-              token expires.
+    <ul className="divide-y divide-edge">
+      {sales.map((sale) => (
+        <li key={sale.uid} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+          <div className="min-w-0">
+            <p className="truncate font-medium text-text-secondary">
+              {sale.product.name}{' '}
+              <span className="font-normal text-text-muted">
+                × {sale.quantity} {sale.product.unit}
+              </span>
+            </p>
+            <p className="truncate text-xs text-text-muted">
+              {formatDateTime(sale.sold_at)} · {sale.sold_by_name}
+              {sale.sold_for ? ` · ${sale.sold_for}` : ''}
             </p>
           </div>
-        </section>
-      </div>
-    </div>
+          <span className="shrink-0 font-medium text-text-primary">
+            {formatCurrency(sale.total_amount)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function LowStockList({ overview }: { overview: Overview }) {
+  if (overview.low_stock.length === 0) {
+    return (
+      <EmptyNote>
+        Every active product is above {Number(overview.low_stock_threshold)} units.
+      </EmptyNote>
+    );
+  }
+
+  return (
+    <ul className="divide-y divide-edge">
+      {overview.low_stock.map((product) => {
+        const out = Number(product.stock_quantity) === 0;
+        return (
+          <li key={product.uid} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+            <span className="truncate text-text-secondary">{product.name}</span>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
+                out ? 'bg-rose-500/15 text-rose-400' : 'bg-amber-500/15 text-amber-500'
+              }`}
+            >
+              {out ? 'Out of stock' : `${product.stock_quantity} ${product.unit} left`}
+            </span>
+          </li>
+        );
+      })}
+      {overview.low_stock_count > overview.low_stock.length && (
+        <li className="pt-2.5 text-xs text-text-muted">
+          +{overview.low_stock_count - overview.low_stock.length} more
+        </li>
+      )}
+    </ul>
+  );
+}
+
+function TopProductsList({ overview }: { overview: Overview }) {
+  if (overview.top_products.length === 0) return <EmptyNote>No products sold yet.</EmptyNote>;
+
+  const best = Math.max(...overview.top_products.map((product) => Number(product.net_amount)));
+
+  return (
+    <ul className="space-y-3">
+      {overview.top_products.map((product) => (
+        <li key={product.uid} className="text-sm">
+          <div className="mb-1 flex items-baseline justify-between gap-3">
+            <span className="truncate text-text-secondary">
+              {product.name}{' '}
+              <span className="text-xs text-text-muted">
+                {product.quantity} {product.unit}
+              </span>
+            </span>
+            <span className="shrink-0 font-medium text-text-primary">
+              {formatCurrency(product.net_amount)}
+            </span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-elevated">
+            <div
+              className="h-full rounded-full bg-chart-1"
+              style={{ width: `${best > 0 ? (Number(product.net_amount) / best) * 100 : 0}%` }}
+            />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

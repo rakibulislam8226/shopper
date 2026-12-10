@@ -88,6 +88,7 @@ function invalidateAfterSale(queryClient: ReturnType<typeof useQueryClient>, sho
     'inventory-batches',
     'inventory-movements',
     'employees',
+    'overview',
   ]) {
     void queryClient.invalidateQueries({ queryKey: [key, shopUid] });
   }

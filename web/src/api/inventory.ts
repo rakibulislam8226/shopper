@@ -123,6 +123,7 @@ function invalidateStock(queryClient: ReturnType<typeof useQueryClient>, shopUid
   void queryClient.invalidateQueries({ queryKey: ['inventory-movements', shopUid] });
   void queryClient.invalidateQueries({ queryKey: ['products', shopUid] });
   void queryClient.invalidateQueries({ queryKey: ['product', shopUid] });
+  void queryClient.invalidateQueries({ queryKey: ['overview', shopUid] });
 }
 
 export interface StockInPayload {
