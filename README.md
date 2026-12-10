@@ -159,9 +159,12 @@ Process management isn't configured in this phase.
   `USE_FIXED_OTP` is on, the two JWT secrets are equal, shorter than 32
   characters or contain `changeme`, or any public URL (`API_BASE_URL`,
   `WEB_BASE_URL`, `MEDIA_LOCAL_BASE_URL`) points at localhost.
-- **Behind a reverse proxy**, start Uvicorn with
-  `--proxy-headers --forwarded-allow-ips=<proxy IP>`. Without it every client
-  shares the proxy's IP and the per-IP rate limits throttle everyone together.
+- **Behind a reverse proxy or load balancer**, set `TRUSTED_PROXIES` to its
+  IP or CIDR (e.g. `10.0.0.0/8`). The app then takes the real client IP from
+  `X-Forwarded-For`, but only on requests that come from those addresses, so
+  clients can't spoof it. Unset, every user appears as the proxy's IP and they
+  all share one rate-limit bucket. Use `*` only when the app port is reachable
+  solely through the proxy (e.g. a private network or PaaS).
 - **DB pool:** each worker opens up to `DB_POOL_SIZE + DB_MAX_OVERFLOW`
   connections (default 10 + 10). Keep `workers × 20` under Postgres
   `max_connections`, or use PgBouncer. `DB_STATEMENT_TIMEOUT_MS` and

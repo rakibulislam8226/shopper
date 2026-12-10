@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.types import Scope
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.config import settings
 from app.core.exceptions import register_exception_handlers
@@ -96,6 +97,13 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=[REQUEST_ID_HEADER],
 )
+
+# Added last so it runs first: behind a proxy, every request arrives from the
+# proxy's address. Trusting X-Forwarded-For from the configured proxies only
+# restores the real client IP (per-client rate limits, logs) and scheme,
+# while a client can't spoof its IP by sending the header directly.
+if settings.trusted_proxy_list:
+    app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.trusted_proxy_list)
 
 register_exception_handlers(app)
 

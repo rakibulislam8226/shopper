@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     web_base_url: str
     enable_docs: bool = True
     cors_allowed_origins: str = "http://localhost:5173"
+    # Reverse proxies / load balancers allowed to set X-Forwarded-For/-Proto:
+    # comma-separated IPs or CIDRs, or "*" when the app is reachable only
+    # through the proxy. Empty: forwarded headers are ignored.
+    trusted_proxies: str = ""
 
     # ---- Database (Postgres) — individual fields, source of truth ----
     postgres_host: str = "localhost"
@@ -93,6 +97,10 @@ class Settings(BaseSettings):
 
     # ---- Logging ----
     log_level: str = Field(default="info")
+
+    @cached_property
+    def trusted_proxy_list(self) -> list[str]:
+        return [host.strip() for host in self.trusted_proxies.split(",") if host.strip()]
 
     @cached_property
     def cors_origins(self) -> list[str]:
