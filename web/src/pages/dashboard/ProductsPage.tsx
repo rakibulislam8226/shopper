@@ -240,8 +240,8 @@ function ProductsTable({
                   </div>
                 </td>
                 <td className="px-4 py-3 text-text-secondary">{product.category?.name ?? '—'}</td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <p className="font-medium text-text-secondary">
+                <td className="px-4 py-3">
+                  <p className="font-medium whitespace-nowrap text-text-secondary">
                     {t('inStock', { quantity: product.stock.current, unit: product.unit })}
                   </p>
                   <p className="text-xs text-text-muted">{stockHistory(product.stock, t)}</p>

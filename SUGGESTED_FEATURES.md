@@ -14,7 +14,7 @@ One app for a **general store, pharmacy, clothing shop and shoe shop**. The data
 **Foundation (do first, before new features add more screens and load)**
 - [x] F1. Bangla / English
 - [x] F2. No double submits (idempotency)
-- [ ] F3. Tenant isolation guard
+- [x] F3. Tenant isolation guard
 - [ ] F4. Error handling, end to end
 - [ ] F5. Redis cache for hot reads
 - [ ] F6. Database load protection
@@ -80,10 +80,16 @@ What already exists, so it isn't redone:
 ### F3. Tenant isolation guard — S
 **Why:** in a SaaS, one shop must never see or touch another shop's data.
 
-- [ ] Rule: the `shop_id` always comes from the caller's membership on the server, never from the request body; every query filters by it (already the pattern, so keep it)
-- [ ] Every Redis key carries the shop: `shop:{shop_id}:...`
-- [ ] A test suite that, for **every** endpoint, has a member of shop A call with shop B's UIDs and expects 404/403; run in CI
-- [ ] Frontend: every query key includes `shopUid` (already done), and switching shop clears the cache (already done)
+- [x] Rule: the shop always comes from the URL plus the caller's **active membership** (`require_shop_member` / `require_shop_owner`), never from the body; every record lookup filters by `shop_id` (audited: every repository `*_by_uid` takes `shop_id`)
+- [x] A foreign shop or record answers **404**, never 403, so a UID's existence is not confirmed
+- [x] Redis keys: no shop data in Redis yet (keys are per user, phone or route). Rule for F5: every shop-data key starts with `shop:{shop_id}:`
+- [x] Integration suite `tests/integration/test_tenant_isolation.py`, on a throwaway `<db>_test` database (dropped, recreated and migrated each run; skipped when Postgres is down):
+  - shop A's owner calls **every** shop route (read from the app's OpenAPI) on shop B → 404, nothing of B in the response
+  - shop A's owner sends B's UIDs in the path, query and body of A's own routes → 404 (or an empty list)
+  - shop B's records are unchanged afterwards
+  - a new endpoint is covered automatically; if it needs a body, add one in `_request_kwargs`
+- [x] Frontend: every query key includes `shopUid`, and switching shop clears the cache
+- [ ] Run the suite in CI (with L3)
 - [ ] Later (future work): Postgres row-level security as a second wall
 
 ### F4. Error handling, end to end — S
