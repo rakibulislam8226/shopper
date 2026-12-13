@@ -27,7 +27,7 @@ import { Select, type SelectOption } from '@components/ui/Select';
 import { Skeleton, TableSkeleton } from '@components/ui/Skeleton';
 import { StatusPill } from '@components/ui/StatusPill';
 import { toFieldErrors } from '@lib/apiErrors';
-import { formatCurrency, formatDate } from '@lib/format';
+import { formatCurrency, formatDate, formatNumber } from '@lib/format';
 import { useDebouncedValue } from '@lib/useDebouncedValue';
 import { useAuthStore } from '@stores/auth';
 import type { TFunction } from 'i18next';
@@ -340,12 +340,12 @@ function ProductBatches({ shopUid, product }: { shopUid: string; product: Produc
             <tr key={batch.uid} className={batch.remaining_quantity === 0 ? 'opacity-60' : ''}>
               <td className="py-1.5 pr-4 whitespace-nowrap">{formatDate(batch.purchased_at)}</td>
               <td className="py-1.5 pr-4">
-                {batch.quantity} {product.unit}
+                {formatNumber(batch.quantity)} {product.unit}
               </td>
               <td className="py-1.5 pr-4">
                 {batch.remaining_quantity === 0
                   ? t('batches.soldOut')
-                  : `${batch.remaining_quantity} ${product.unit}`}
+                  : `${formatNumber(batch.remaining_quantity)} ${product.unit}`}
               </td>
               {showCost && (
                 <td className="py-1.5 pr-4 whitespace-nowrap">

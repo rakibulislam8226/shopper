@@ -1,4 +1,4 @@
-import i18n, { currentLanguage } from '@/i18n';
+import i18n, { intlLocale, localizeNumber } from '@/i18n';
 
 /**
  * Display-only formatters — never used for further arithmetic. Money stays a
@@ -7,22 +7,27 @@ import i18n, { currentLanguage } from '@/i18n';
  * is tempted to do float math on it; this only ever turns it into text.
  */
 
-const CURRENCY_FORMATTER = new Intl.NumberFormat('en-US', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+const currencyFormatters = new Map<string, Intl.NumberFormat>();
 
-/** `"1234.5"` -> `"৳1,234.50"`. */
-export function formatCurrency(amount: string): string {
-  return `৳${CURRENCY_FORMATTER.format(Number(amount))}`;
+/** `"1234.5"` -> `"৳1,234.50"` (`"৳১,২৩৪.৫০"` in Bangla). */
+export function formatCurrency(amount: string | number): string {
+  const key = locale();
+  let formatter = currencyFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(key, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    currencyFormatters.set(key, formatter);
+  }
+  return `৳${formatter.format(Number(amount))}`;
 }
 
-/**
- * Dates follow the interface language: Bangla month names in Bangla, with
- * Latin digits in both languages so figures read the same everywhere.
- */
+/** A count or quantity in the interface language's digits: `12` -> `১২`. */
+export function formatNumber(value: number | string): string {
+  return localizeNumber(Number(value));
+}
+
+/** Numbers and dates follow the interface language, digits included. */
 function locale(): string {
-  return currentLanguage() === 'bn' ? 'bn-BD-u-nu-latn' : 'en-GB';
+  return intlLocale();
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>();

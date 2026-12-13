@@ -2,6 +2,7 @@ import { useAdminStats } from '@api/admin';
 import { PageHeader } from '@components/dashboard/PageHeader';
 import { ScrollIcon, ShieldIcon, StoreIcon, UsersIcon } from '@components/ui/icons';
 import { PageSkeleton } from '@components/ui/Skeleton';
+import { formatNumber } from '@lib/format';
 import { useAuthStore } from '@stores/auth';
 import { type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -78,7 +79,7 @@ export function AdminOverviewPage() {
               {Object.entries(data?.shops_by_status ?? {}).map(([status, count]) => (
                 <div key={status}>
                   <dt className="text-xs text-text-muted">{t(`status.${status}`)}</dt>
-                  <dd className="text-lg font-semibold text-text-primary">{count}</dd>
+                  <dd className="text-lg font-semibold text-text-primary">{formatNumber(count)}</dd>
                 </div>
               ))}
             </dl>

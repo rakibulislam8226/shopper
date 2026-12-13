@@ -7,7 +7,7 @@ import { ButtonLink } from '@components/ui/Button';
 import { BoxIcon, CoinsIcon, type IconProps, RevenueIcon, TrendUpIcon } from '@components/ui/icons';
 import { Select, type SelectOption } from '@components/ui/Select';
 import { PageSkeleton } from '@components/ui/Skeleton';
-import { formatCurrency, formatDateTime } from '@lib/format';
+import { formatCurrency, formatDateTime, formatNumber } from '@lib/format';
 import { useAuthStore } from '@stores/auth';
 import { type TFunction } from 'i18next';
 import { type ComponentType, type ReactNode, useState } from 'react';
@@ -81,7 +81,7 @@ function OverviewSection({ shopUid, days }: { shopUid: string; days: number }) {
         />
         <MetricCard
           label={t('metrics.sales')}
-          value={String(data.totals.sales_count)}
+          value={formatNumber(data.totals.sales_count)}
           hint={t('metrics.salesHint', { count: data.totals.items_sold, period: periodLabel })}
           icon={TrendUpIcon}
         />
@@ -108,7 +108,7 @@ function OverviewSection({ shopUid, days }: { shopUid: string; days: number }) {
         )}
         <MetricCard
           label={t('metrics.lowStock')}
-          value={String(data.low_stock_count)}
+          value={formatNumber(data.low_stock_count)}
           hint={t('metrics.lowStockHint', { count: Number(data.low_stock_threshold) })}
           icon={BoxIcon}
         />
@@ -170,7 +170,10 @@ function OverviewSection({ shopUid, days }: { shopUid: string; days: number }) {
                 value={formatCurrency(data.inventory_value)}
               />
             )}
-            <SnapshotRow label={t('snapshot.activeStaff')} value={String(data.active_staff)} />
+            <SnapshotRow
+              label={t('snapshot.activeStaff')}
+              value={formatNumber(data.active_staff)}
+            />
             <SnapshotRow label={t('snapshot.timeZone')} value={data.timezone} />
           </dl>
         </Panel>
@@ -255,7 +258,7 @@ function RecentSales({ shopUid }: { shopUid: string }) {
             <p className="truncate font-medium text-text-secondary">
               {sale.product.name}{' '}
               <span className="font-normal text-text-muted">
-                × {sale.quantity} {sale.product.unit}
+                × {formatNumber(sale.quantity)} {sale.product.unit}
               </span>
             </p>
             <p className="truncate text-xs text-text-muted">
@@ -322,7 +325,7 @@ function TopProductsList({ overview }: { overview: Overview }) {
             <span className="truncate text-text-secondary">
               {product.name}{' '}
               <span className="text-xs text-text-muted">
-                {product.quantity} {product.unit}
+                {formatNumber(product.quantity)} {product.unit}
               </span>
             </span>
             <span className="shrink-0 font-medium text-text-primary">

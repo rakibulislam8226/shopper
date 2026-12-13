@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from contextvars import ContextVar
+from decimal import Decimal
 from functools import cache
 from pathlib import Path
 from typing import Any, Literal
@@ -56,12 +57,28 @@ def _format(template: str, params: dict[str, Any] | None) -> str:
     return template.format(**params) if params else template
 
 
+_BANGLA_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
+
+
+def _localize_numbers(params: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Numbers in a Bangla message use Bangla digits; text values stay as they are."""
+    if not params:
+        return params
+    return {
+        key: str(value).translate(_BANGLA_DIGITS)
+        if isinstance(value, int | float | Decimal) and not isinstance(value, bool)
+        else value
+        for key, value in params.items()
+    }
+
+
 def translate(text: str, params: dict[str, Any] | None = None) -> str:
     """``text`` in the request's language, with ``params`` filled in."""
-    translated = _catalog(current_language()).get(text)
+    language = current_language()
+    translated = _catalog(language).get(text)
     if translated is not None:
         try:
-            return _format(translated, params)
+            return _format(translated, _localize_numbers(params) if language == "bn" else params)
         except (KeyError, IndexError, ValueError):
             pass  # a broken translation falls back to English
     try:

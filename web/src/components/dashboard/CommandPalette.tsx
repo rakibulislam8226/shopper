@@ -119,7 +119,7 @@ export function CommandPalette({
                 </kbd>
               </div>
 
-              <Command.List className="max-h-80 overflow-y-auto p-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-text-faint">
+              <Command.List className="max-h-80 overflow-y-auto p-2 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:pt-2 **:[[cmdk-group-heading]]:pb-1.5 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-text-faint">
                 <Command.Empty className="px-3 py-8 text-center text-sm text-text-muted">
                   {t('palette.noResults')}
                 </Command.Empty>

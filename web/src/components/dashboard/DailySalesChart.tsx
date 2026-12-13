@@ -1,7 +1,9 @@
 import { type DailyPoint } from '@api/reports';
-import { formatCurrency, formatDate, formatDateWith } from '@lib/format';
+import { formatCurrency, formatDate, formatDateWith, formatNumber } from '@lib/format';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { intlLocale } from '@/i18n';
 
 const HEIGHT = 220;
 const MARGIN = { top: 12, right: 8, bottom: 26, left: 56 };
@@ -33,10 +35,10 @@ function barPath(x: number, y: number, width: number, height: number): string {
   ].join(' ');
 }
 
-const AXIS_NUMBER = new Intl.NumberFormat('en-US', {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-});
+const axisNumber = (value: number) =>
+  new Intl.NumberFormat(intlLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(
+    value,
+  );
 
 /**
  * Single-series bar chart of net sales per day. One series, so no legend;
@@ -98,7 +100,7 @@ export function DailySalesChart({ points }: { points: DailyPoint[] }) {
                   dominantBaseline="middle"
                   className="fill-text-faint text-[11px]"
                 >
-                  ৳{AXIS_NUMBER.format(value)}
+                  ৳{axisNumber(value)}
                 </text>
               </g>
             );
@@ -184,7 +186,7 @@ export function DailySalesChart({ points }: { points: DailyPoint[] }) {
             <tr key={point.date}>
               <td>{formatDate(point.date)}</td>
               <td>{formatCurrency(point.net_amount)}</td>
-              <td>{point.sales_count}</td>
+              <td>{formatNumber(point.sales_count)}</td>
             </tr>
           ))}
         </tbody>

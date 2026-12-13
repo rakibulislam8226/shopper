@@ -26,7 +26,13 @@ import { TableSkeleton } from '@components/ui/Skeleton';
 import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { toFieldErrors } from '@lib/apiErrors';
 import { cn } from '@lib/cn';
-import { formatCurrency, formatDate, formatDateTime, todayIsoDate } from '@lib/format';
+import {
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  todayIsoDate,
+} from '@lib/format';
 import { useClampPage } from '@lib/useClampPage';
 import { useAuthStore } from '@stores/auth';
 import type { TFunction } from 'i18next';
@@ -96,7 +102,7 @@ function useProductOptions(shopUid: string, status: 'active' | 'all', selectedUi
     value: product.uid,
     label: product.name,
     description: product.sku ?? undefined,
-    meta: `${product.stock_quantity} ${product.unit}`,
+    meta: `${formatNumber(product.stock_quantity)} ${product.unit}`,
   }));
   return {
     options,
@@ -321,14 +327,14 @@ function BatchesPanel({
                         )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
-                        {batch.quantity} {batch.product.unit}
+                        {formatNumber(batch.quantity)} {batch.product.unit}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {depleted ? (
                           <StatusPill label={t('status.depleted')} tone="negative" />
                         ) : (
                           <span className="font-medium text-text-primary">
-                            {batch.remaining_quantity} {batch.product.unit}
+                            {formatNumber(batch.remaining_quantity)} {batch.product.unit}
                           </span>
                         )}
                       </td>
@@ -458,7 +464,9 @@ export function MovementsPanel({
                           negative ? 'text-rose-400' : 'text-emerald-400',
                         )}
                       >
-                        {negative ? movement.quantity_change : `+${movement.quantity_change}`}{' '}
+                        {negative
+                          ? formatNumber(movement.quantity_change)
+                          : `+${formatNumber(movement.quantity_change)}`}{' '}
                         {movement.product.unit}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
@@ -1065,7 +1073,7 @@ function SupplierReturnsPanel({ shopUid, productUid }: { shopUid: string; produc
                 </td>
                 <td className="px-4 py-3 text-text-secondary">{item.supplier_name ?? '—'}</td>
                 <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
-                  {item.quantity} {item.product.unit}
+                  {formatNumber(item.quantity)} {item.product.unit}
                 </td>
                 <td className="px-4 py-3 font-medium whitespace-nowrap text-text-primary">
                   {formatCurrency(item.refund_amount)}

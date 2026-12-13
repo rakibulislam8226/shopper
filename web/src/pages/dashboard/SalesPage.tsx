@@ -17,7 +17,7 @@ import { StatusPill } from '@components/ui/StatusPill';
 import { toFieldErrors } from '@lib/apiErrors';
 import { parseBatchQr } from '@lib/batchQr';
 import { cn } from '@lib/cn';
-import { formatCurrency, formatDate, formatDateTime } from '@lib/format';
+import { formatCurrency, formatDate, formatDateTime, formatNumber } from '@lib/format';
 import { useAuthStore } from '@stores/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
@@ -99,7 +99,7 @@ function SalesSection({ shopUid }: { shopUid: string }) {
     <div className="flex flex-col gap-4">
       {data && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <SummaryTile label={t('summary.sales')} value={String(data.summary.count)} />
+          <SummaryTile label={t('summary.sales')} value={formatNumber(data.summary.count)} />
           <SummaryTile
             label={t('summary.gross')}
             value={formatCurrency(data.summary.gross_amount)}
@@ -270,7 +270,7 @@ function SalesTable({
                   )}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
-                  {sale.quantity} {sale.product.unit}
+                  {formatNumber(sale.quantity)} {sale.product.unit}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
                   {formatCurrency(sale.unit_price)}
@@ -421,7 +421,7 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
     value: product.uid,
     label: product.name,
     description: product.sku ?? undefined,
-    meta: `${product.stock_quantity} ${product.unit}`,
+    meta: `${formatNumber(product.stock_quantity)} ${product.unit}`,
   }));
 
   const cartTotal = cart.reduce(
@@ -730,7 +730,7 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
                     </span>
                   </td>
                   <td className="px-4 py-2.5 text-text-secondary">
-                    {line.quantity} {line.product.unit}
+                    {formatNumber(line.quantity)} {line.product.unit}
                   </td>
                   <td className="px-4 py-2.5 text-text-secondary">
                     {formatCurrency(line.unit_price)}

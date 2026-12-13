@@ -3,6 +3,7 @@ import { BrandLogo } from '@components/layout/BrandLogo';
 import { Button } from '@components/ui/Button';
 import { ScrollIcon, ShieldIcon, StoreIcon, UsersIcon } from '@components/ui/icons';
 import { cn } from '@lib/cn';
+import { formatNumber } from '@lib/format';
 import { changeLanguage, useLanguage } from '@lib/language';
 import { signOut } from '@lib/session';
 import { useAuthStore } from '@stores/auth';
@@ -65,7 +66,7 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
             <span className="flex-1">{t(item.labelKey)}</span>
             {item.path === '/admin/shops' && pendingCount > 0 && (
               <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[11px] font-semibold text-white">
-                {pendingCount}
+                {formatNumber(pendingCount)}
               </span>
             )}
           </NavLink>

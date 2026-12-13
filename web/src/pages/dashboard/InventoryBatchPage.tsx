@@ -5,7 +5,7 @@ import { Button } from '@components/ui/Button';
 import { Modal } from '@components/ui/Modal';
 import { PageSkeleton } from '@components/ui/Skeleton';
 import { StatusPill } from '@components/ui/StatusPill';
-import { formatCurrency, formatDate } from '@lib/format';
+import { formatCurrency, formatDate, formatNumber } from '@lib/format';
 import { useAuthStore } from '@stores/auth';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -136,10 +136,10 @@ export function InventoryBatchPage() {
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={t('batch.received')} value={`${batch.quantity} ${unit}`} />
+        <Stat label={t('batch.received')} value={`${formatNumber(batch.quantity)} ${unit}`} />
         <Stat
           label={t('batch.remaining')}
-          value={`${batch.remaining_quantity} ${unit}`}
+          value={`${formatNumber(batch.remaining_quantity)} ${unit}`}
           hint={
             <div className="flex items-center gap-2">
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-panel">

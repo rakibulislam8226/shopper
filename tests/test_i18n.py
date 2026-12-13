@@ -47,7 +47,7 @@ def test_placeholders_are_filled_after_translation(bangla: None) -> None:
     message = i18n.translate(
         "Not enough stock: only {available} {unit} available", {"available": 3, "unit": "pcs"}
     )
-    assert message == "যথেষ্ট স্টক নেই: মাত্র 3 pcs আছে"
+    assert message == "যথেষ্ট স্টক নেই: মাত্র ৩ pcs আছে"  # Bangla digits
 
 
 def test_unknown_message_falls_back_to_english(bangla: None) -> None:

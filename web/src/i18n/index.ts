@@ -1,4 +1,4 @@
-import i18n from 'i18next';
+import i18n, { type FormatterModule } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 export type Language = 'en' | 'bn';
@@ -37,15 +37,50 @@ function initialLanguage(): Language {
   return navigator.language.toLowerCase().startsWith('bn') ? 'bn' : 'en';
 }
 
-void i18n.use(initReactI18next).init({
-  resources,
-  lng: initialLanguage(),
-  fallbackLng: 'en',
-  defaultNS: 'common',
-  ns: Object.keys(resources.en ?? {}),
-  interpolation: { escapeValue: false }, // React already escapes
-  returnNull: false,
-});
+/** Intl locale for numbers and dates: Bangla digits in Bangla. */
+export function intlLocale(language: string = i18n.language): string {
+  return language === 'bn' ? 'bn-BD' : 'en-GB';
+}
+
+const numberFormats = new Map<string, Intl.NumberFormat>();
+/** A plain number in the given (default: current) language, e.g. `1234` -> `১,২৩৪`. */
+export function localizeNumber(value: number, language: string = i18n.language): string {
+  const locale = intlLocale(language);
+  let format = numberFormats.get(locale);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    numberFormats.set(locale, format);
+  }
+  return format.format(value);
+}
+
+/** Replaces i18next's formatter: the app uses no named formats, only digit localising. */
+const digitFormatter: FormatterModule = {
+  type: 'formatter',
+  init: () => {},
+  add: () => {},
+  addCached: () => {},
+  format: (value, _format, lng) => (typeof value === 'number' ? localizeNumber(value, lng) : value),
+};
+
+void i18n
+  .use(digitFormatter)
+  .use(initReactI18next)
+  .init({
+    resources,
+    lng: initialLanguage(),
+    fallbackLng: 'en',
+    defaultNS: 'common',
+    ns: Object.keys(resources.en ?? {}),
+    interpolation: {
+      escapeValue: false, // React already escapes
+      // Every number placed into a translation ("{{quantity}} pcs") is written
+      // in the interface language's digits. Strings (names, phones, SKUs) pass
+      // through untouched.
+      alwaysFormat: true,
+    },
+    returnNull: false,
+  });
 
 function applyToDocument(language: Language): void {
   document.documentElement.lang = language;
