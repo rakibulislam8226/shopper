@@ -6,11 +6,6 @@ import { isSafeRedirect } from '@lib/session';
 import { startSession } from '@lib/session';
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
-
-// A superuser signs in via the unlisted admin URL instead; this form just
-// declines, with the same message as a wrong password.
-const SUPERUSER_BLOCKED_MESSAGE = 'Invalid phone number or password';
 
 /** The sign-in half of `AuthCard`. */
 export function SignInForm() {
@@ -31,11 +26,6 @@ export function SignInForm() {
         onSuccess: (response) => {
           const data = response.data;
           if (!data) return;
-
-          if (data.user.is_superuser) {
-            toast.error(SUPERUSER_BLOCKED_MESSAGE);
-            return;
-          }
 
           startSession(data.user.name, data.tokens, data.user.active_shop?.uid, false);
           void navigate(isSafeRedirect(next) ? next : '/dashboard', { replace: true });

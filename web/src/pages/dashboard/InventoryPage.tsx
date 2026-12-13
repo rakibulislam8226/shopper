@@ -290,6 +290,11 @@ function BatchesPanel({
         />
       ) : (
         <>
+          <p className="text-xs text-text-muted">
+            Each stock-in is a separate batch with its own cost, so a product bought twice shows
+            twice. Sales use the oldest batch first. A product&apos;s total stock is on the Products
+            page.
+          </p>
           <div className="overflow-x-auto rounded-2xl border border-edge-strong bg-card">
             <table className="w-full min-w-200 text-left text-sm">
               <thead>
@@ -315,7 +320,9 @@ function BatchesPanel({
                     <tr key={batch.uid} className="border-b border-edge-strong last:border-0">
                       <td className="px-4 py-3">
                         <p className="font-medium text-text-secondary">{batch.product.name}</p>
-                        <p className="text-xs text-text-muted">{batch.product.sku ?? '—'}</p>
+                        {batch.product.sku && (
+                          <p className="text-xs text-text-muted">{batch.product.sku}</p>
+                        )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
                         {batch.quantity} {batch.product.unit}
@@ -469,6 +476,53 @@ function MovementsPanel({ shopUid, productUid }: { shopUid: string; productUid?:
   );
 }
 
+type PriceMode = 'unit' | 'total';
+
+interface BatchCost {
+  quantity: number;
+  mode: PriceMode;
+  /** The goods price for the whole quantity. */
+  goods: string;
+  /** Goods price per unit (rounded for display when entered as a total). */
+  unitCost: string;
+  /** Carry + other costs for the whole batch. */
+  extras: string;
+  total: string;
+  /** Batch total ÷ quantity, rounded up to the cent. */
+  perUnit: string;
+}
+
+/**
+ * The batch's cost, worked out the way the backend books it: goods (per unit
+ * × quantity, or the total as entered) + carry + other. Per unit rounds up to
+ * the cent so selling at that price never loses money. Whole cents throughout
+ * to avoid float drift. Null until quantity and price are filled in.
+ */
+function batchCostOf(
+  quantity: string,
+  price: string,
+  mode: PriceMode,
+  carryCost: string,
+  otherCost: string,
+): BatchCost | null {
+  const qty = Number(quantity);
+  if (!(qty > 0) || price === '') return null;
+  const cents = (value: string) => Math.round(Number(value || 0) * 100);
+  const toMoney = (value: number) => (value / 100).toFixed(2);
+  const goods = mode === 'unit' ? qty * cents(price) : cents(price);
+  const extras = cents(carryCost) + cents(otherCost);
+  const total = goods + extras;
+  return {
+    quantity: qty,
+    mode,
+    goods: toMoney(goods),
+    unitCost: toMoney(Math.round(goods / qty)),
+    extras: toMoney(extras),
+    total: toMoney(total),
+    perUnit: toMoney(Math.ceil(total / qty)),
+  };
+}
+
 function StockInForm({
   shopUid,
   initialProductUid,
@@ -494,11 +548,19 @@ function StockInForm({
     ? [{ value: NEW_PRODUCT, label: newProductName, meta: 'New product' }, ...options]
     : options;
   const [quantity, setQuantity] = useState('');
-  const [unitCost, setUnitCost] = useState('');
+  const [price, setPrice] = useState('');
+  const [priceMode, setPriceMode] = useState<PriceMode>('unit');
   const [carryCost, setCarryCost] = useState('');
   const [otherCost, setOtherCost] = useState('');
-  const [minPrice, setMinPrice] = useState('');
+  // null = follow the computed cost per unit; a string = the user's own price.
+  const [minPriceEdited, setMinPriceEdited] = useState<string | null>(null);
   const [purchasedAt, setPurchasedAt] = useState(todayIsoDate());
+
+  const cost = batchCostOf(quantity, price, priceMode, carryCost, otherCost);
+  const costPerUnit = cost?.perUnit ?? null;
+  const minPrice = minPriceEdited ?? costPerUnit ?? '';
+  const belowCost =
+    minPriceEdited !== null && costPerUnit !== null && Number(minPrice) < Number(costPerUnit);
   const [note, setNote] = useState('');
   const [supplierName, setSupplierName] = useState('');
 
@@ -509,7 +571,7 @@ function StockInForm({
         shopUid,
         ...(isNewProduct ? { product_name: newProductName } : { product_uid: productUid }),
         quantity,
-        unit_cost: unitCost,
+        ...(priceMode === 'unit' ? { unit_cost: price } : { purchase_total: price }),
         carry_cost: carryCost || undefined,
         other_cost: otherCost || undefined,
         min_price: minPrice || undefined,
@@ -554,12 +616,44 @@ function StockInForm({
           integer
         />
         <NumberField
-          label="Unit cost"
+          label={priceMode === 'unit' ? 'Unit cost' : 'Total price'}
           required
-          hint="What the shop paid per unit for this batch."
-          value={unitCost}
-          onChange={setUnitCost}
-          error={fieldErrors.unit_cost}
+          hint={
+            priceMode === 'unit'
+              ? 'What the shop paid for one unit.'
+              : 'What the shop paid for the whole quantity. It is split evenly per unit.'
+          }
+          value={price}
+          onChange={setPrice}
+          error={fieldErrors.unit_cost ?? fieldErrors.purchase_total}
+          aside={
+            <span
+              role="radiogroup"
+              aria-label="Price entered as"
+              className="flex rounded-md border border-edge-strong p-0.5 text-xs"
+            >
+              {(['unit', 'total'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={priceMode === mode}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setPriceMode(mode);
+                  }}
+                  className={cn(
+                    'rounded px-2 py-0.5',
+                    priceMode === mode
+                      ? 'bg-panel text-text-primary'
+                      : 'text-text-muted hover:text-text-secondary',
+                  )}
+                >
+                  {mode === 'unit' ? 'Per unit' : 'Total'}
+                </button>
+              ))}
+            </span>
+          }
         />
         <NumberField
           label="Carry cost"
@@ -575,13 +669,59 @@ function StockInForm({
           onChange={setOtherCost}
           error={fieldErrors.other_cost}
         />
-        <NumberField
-          label="Minimum price (per unit)"
-          hint="Lowest sale price for stock from this batch. Leave blank to use the product's minimum price."
-          value={minPrice}
-          onChange={setMinPrice}
-          error={fieldErrors.min_price}
-        />
+        {cost && (
+          <dl className="grid gap-1.5 rounded-lg border border-edge-strong bg-inset px-4 py-3 text-sm sm:col-span-2">
+            <div className="flex justify-between gap-4">
+              <dt className="text-text-muted">
+                Batch total
+                <span className="ml-1.5 text-xs">
+                  (
+                  {cost.mode === 'unit'
+                    ? `${cost.quantity} × ${formatCurrency(cost.unitCost)}`
+                    : `${formatCurrency(cost.goods)} for ${cost.quantity}`}
+                  {Number(cost.extras) > 0 && ` + ${formatCurrency(cost.extras)} carry & other`})
+                </span>
+              </dt>
+              <dd className="text-text-secondary tabular-nums">{formatCurrency(cost.total)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-text-muted">
+                Cost per unit
+                <span className="ml-1.5 text-xs">(batch total ÷ {cost.quantity})</span>
+              </dt>
+              <dd className="font-medium text-text-primary tabular-nums">
+                {formatCurrency(cost.perUnit)}
+              </dd>
+            </div>
+          </dl>
+        )}
+        <div className="flex flex-col gap-1.5">
+          <NumberField
+            label="Minimum price (per unit)"
+            hint="Lowest sale price for stock from this batch. Filled in with the cost per unit; raise it to add your margin."
+            value={minPrice}
+            onChange={(value) => setMinPriceEdited(value === '' ? null : value)}
+            error={fieldErrors.min_price}
+          />
+          {costPerUnit !== null && (
+            <p className={cn('text-xs', belowCost ? 'text-amber-500' : 'text-text-muted')}>
+              {belowCost
+                ? `Below the cost per unit (${formatCurrency(costPerUnit)}).`
+                : minPriceEdited === null
+                  ? 'Set to the cost per unit. Raise it to add your margin.'
+                  : 'Your own price.'}
+              {minPriceEdited !== null && (
+                <button
+                  type="button"
+                  onClick={() => setMinPriceEdited(null)}
+                  className="ml-2 cursor-pointer text-indigo-500 hover:underline"
+                >
+                  Use cost
+                </button>
+              )}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">

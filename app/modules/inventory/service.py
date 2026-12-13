@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
 from fastapi import status
@@ -76,6 +76,7 @@ _AMOUNT_TOO_LARGE = "This amount is too large"
 
 # Numeric(12, 2): anything at or above 10^10 doesn't fit.
 _NUMERIC_LIMIT = Decimal("10000000000")
+_CENT = Decimal("0.01")
 
 
 def allocate_fifo(
@@ -304,7 +305,15 @@ async def stock_in(
     shop, _membership = await require_shop_manager(db, shop_uid=shop_uid, user_id=user_id)
     product = await _stock_in_product(db, shop_id=shop.id, user_id=user_id, payload=payload)
 
-    total_cost = payload.unit_cost * payload.quantity + payload.carry_cost + payload.other_cost
+    # A purchase total is kept exact in the batch total; the per-unit figure is
+    # only rounded for display (100 for 3 units is 33.33 each, total still 100).
+    if payload.purchase_total is not None:
+        goods_cost = payload.purchase_total
+        unit_cost = (goods_cost / payload.quantity).quantize(_CENT, rounding=ROUND_HALF_UP)
+    else:
+        unit_cost = payload.unit_cost or Decimal("0")
+        goods_cost = unit_cost * payload.quantity
+    total_cost = goods_cost + payload.carry_cost + payload.other_cost
     _ensure_fits(total_cost, "unit_cost")
     new_stock = product.stock_quantity + payload.quantity
     _ensure_fits(new_stock, "quantity")
@@ -314,7 +323,7 @@ async def stock_in(
         product_id=product.id,
         quantity=payload.quantity,
         remaining_quantity=payload.quantity,
-        unit_cost=payload.unit_cost,
+        unit_cost=unit_cost,
         carry_cost=payload.carry_cost,
         other_cost=payload.other_cost,
         total_unit_cost=total_cost,
@@ -346,7 +355,8 @@ async def stock_in(
             "product": product.name,
             "quantity": payload.quantity,
             "unit": product.unit,
-            "unit_cost": payload.unit_cost,
+            "unit_cost": unit_cost,
+            "total": total_cost,
             "carry_cost": payload.carry_cost,
             "other_cost": payload.other_cost,
             "supplier": batch.supplier_name,

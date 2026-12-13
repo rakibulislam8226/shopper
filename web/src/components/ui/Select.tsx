@@ -23,6 +23,7 @@ export interface SelectProps<Value extends string> {
   size?: 'sm' | 'md';
   /** Extra classes for the trigger button — layout only, not a style override. */
   className?: string;
+  disabled?: boolean;
 }
 
 const TRIGGER_SIZE_CLASSES: Record<'sm' | 'md', string> = {
@@ -48,6 +49,7 @@ export function Select<Value extends string>({
   error,
   size = 'md',
   className,
+  disabled = false,
 }: SelectProps<Value>) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -81,17 +83,20 @@ export function Select<Value extends string>({
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
+          disabled={disabled}
           aria-haspopup="listbox"
           aria-expanded={open}
           className={cn(
             'flex w-full cursor-pointer items-center rounded-lg border bg-inset text-left',
             'text-text-primary outline-none transition-all duration-150',
             TRIGGER_SIZE_CLASSES[size],
-            error
-              ? 'border-rose-500/60'
-              : open
-                ? 'border-indigo-500 ring-4 ring-brand-ring'
-                : 'border-edge-strong hover:border-edge-strong/80',
+            disabled
+              ? 'cursor-not-allowed border-edge-strong text-text-faint opacity-70'
+              : error
+                ? 'border-rose-500/60'
+                : open
+                  ? 'border-indigo-500 ring-4 ring-brand-ring'
+                  : 'border-edge-strong hover:border-edge-strong/80',
             className,
           )}
         >

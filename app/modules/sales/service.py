@@ -69,7 +69,8 @@ _SALE_NOT_FOUND = "Sale not found"
 _PRODUCT_INACTIVE = "{name} is inactive and can't be sold"
 _INSUFFICIENT_STOCK = "Not enough {name} in stock: only {available} {unit} available"
 _BELOW_FLOOR = "{name} can't be sold below ৳{floor} per {unit}"
-_DUPLICATE_PRODUCT = "Each product can appear only once in a sale — combine the quantities"
+_DUPLICATE_PRODUCT = "Each product and batch can appear once per sale — combine the quantities"
+_BATCH_UNAVAILABLE = "The chosen batch of {name} is sold out or no longer exists"
 _RETURN_TOO_MANY = "Only {remaining} {unit} of this sale can still be returned"
 _REFUND_TOO_LARGE = "Refund can't exceed ৳{limit} for this return"
 _AMOUNT_TOO_LARGE = "This amount is too large"
@@ -121,7 +122,7 @@ async def checkout(
 ) -> CheckoutResponse:
     shop, _membership = await _require_member(db, shop_uid=shop_uid, user_id=user_id)
     sold_for = (payload.sold_for or "").strip() or None
-    if len({item.product_uid for item in payload.items}) != len(payload.items):
+    if len({(item.product_uid, item.batch_uid) for item in payload.items}) != len(payload.items):
         raise AppError(
             _DUPLICATE_PRODUCT, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, field="items"
         )
@@ -144,6 +145,14 @@ async def checkout(
             )
 
         batches = await lock_open_batches_fifo(db, shop_id=shop.id, product_id=product.id)
+        if item.batch_uid is not None:
+            batches = [b for b in batches if b.uid == item.batch_uid]
+            if not batches:
+                raise AppError(
+                    _BATCH_UNAVAILABLE.format(name=product.name),
+                    status_code=status.HTTP_409_CONFLICT,
+                    field="items",
+                )
         available = sum(b.remaining_quantity for b in batches)
         if available < item.quantity:
             raise AppError(

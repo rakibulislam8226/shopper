@@ -1,3 +1,4 @@
+import { type InventoryBatch, useInventoryBatches } from '@api/inventory';
 import { type Product, useProductPicker } from '@api/products';
 import { type CheckoutItem, type Sale, useCheckout, useReturnSale, useSales } from '@api/sales';
 import { EmptySection } from '@components/dashboard/EmptySection';
@@ -11,7 +12,7 @@ import { Pagination } from '@components/ui/Pagination';
 import { Select, type SelectOption } from '@components/ui/Select';
 import { StatusPill } from '@components/ui/StatusPill';
 import { toFieldErrors } from '@lib/apiErrors';
-import { formatCurrency, formatDateTime } from '@lib/format';
+import { formatCurrency, formatDate, formatDateTime } from '@lib/format';
 import { useAuthStore } from '@stores/auth';
 import { type FormEvent, type KeyboardEvent, useMemo, useState } from 'react';
 
@@ -278,6 +279,39 @@ function SalesTable({
 
 interface CartLine extends CheckoutItem {
   product: Product;
+  /** How the line draws stock, shown in the cart. */
+  batchLabel: string;
+}
+
+/** Select value for "let the backend take the oldest batches first". */
+const AUTO_BATCH = 'auto';
+
+/** Open batches, oldest first: the order a FIFO sale consumes them. */
+function fifoOrder(batches: InventoryBatch[]): InventoryBatch[] {
+  return [...batches].sort(
+    (a, b) =>
+      a.purchased_at.localeCompare(b.purchased_at) || a.created_at.localeCompare(b.created_at),
+  );
+}
+
+/**
+ * The highest minimum price among the batches a sale of `quantity` would
+ * draw from (each batch's own floor, else the product's).
+ */
+function floorFor(
+  batches: InventoryBatch[],
+  quantity: number,
+  productMin: string | null,
+): number | null {
+  let left = quantity;
+  let floor: number | null = null;
+  for (const batch of batches) {
+    if (left <= 0) break;
+    left -= batch.remaining_quantity;
+    const own = batch.min_price ?? productMin;
+    if (own !== null) floor = Math.max(floor ?? 0, Number(own));
+  }
+  return floor;
 }
 
 function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void }) {
@@ -286,6 +320,7 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
 
   const [cart, setCart] = useState<CartLine[]>([]);
   const [productUid, setProductUid] = useState('');
+  const [batchUid, setBatchUid] = useState(AUTO_BATCH);
   const [quantity, setQuantity] = useState('');
   const [unitPrice, setUnitPrice] = useState('');
   const [soldFor, setSoldFor] = useState('');
@@ -297,6 +332,40 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
     (product) => Number(product.stock_quantity) > 0 && !inCart.has(product.uid),
   );
   const selected = sellable.find((product) => product.uid === productUid);
+  const batchQuery = useInventoryBatches(selected ? shopUid : null, {
+    productUid: selected?.uid,
+    status: 'open',
+    limit: 100,
+  });
+  const openBatches = selected ? fifoOrder(batchQuery.data?.batches ?? []) : [];
+  const chosenBatch = openBatches.find((batch) => batch.uid === batchUid);
+  // The batches this line will draw from, in order.
+  const drawFrom = chosenBatch ? [chosenBatch] : openBatches;
+  const available = chosenBatch ? chosenBatch.remaining_quantity : (selected?.stock_quantity ?? 0);
+  const floor = selected ? floorFor(drawFrom, Number(quantity) || 1, selected.min_price) : null;
+  const batchOptions: SelectOption<string>[] = [
+    {
+      value: AUTO_BATCH,
+      label: 'Oldest first (auto)',
+      description:
+        openBatches.length > 1
+          ? `Uses the oldest of ${openBatches.length} batches first`
+          : 'Uses the only batch in stock',
+    },
+    ...openBatches.map((batch) => ({
+      value: batch.uid,
+      label: `Bought ${formatDate(batch.purchased_at)}`,
+      description: [
+        `${batch.remaining_quantity} ${batch.product.unit} left`,
+        (batch.min_price ?? selected?.min_price)
+          ? `min ${formatCurrency((batch.min_price ?? selected?.min_price) as string)}`
+          : null,
+        batch.supplier_name,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    })),
+  ];
   const options = sellable.map((product) => ({
     value: product.uid,
     label: product.name,
@@ -312,20 +381,32 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
   const addLine = () => {
     if (!selected) return setLineError('Pick a product.');
     if (!(Number(quantity) > 0)) return setLineError('Enter a quantity above zero.');
-    if (Number(quantity) > Number(selected.stock_quantity)) {
-      return setLineError(`Only ${selected.stock_quantity} ${selected.unit} in stock.`);
+    if (Number(quantity) > available) {
+      return setLineError(
+        `Only ${available} ${selected.unit} in ${chosenBatch ? 'this batch' : 'stock'}.`,
+      );
     }
     if (unitPrice === '' || Number(unitPrice) < 0) return setLineError('Enter a unit price.');
-    if (selected.min_price && Number(unitPrice) < Number(selected.min_price)) {
+    if (floor !== null && Number(unitPrice) < floor) {
       return setLineError(
-        `Minimum price is ${formatCurrency(selected.min_price)} per ${selected.unit}.`,
+        `Minimum price is ${formatCurrency(floor.toFixed(2))} per ${selected.unit}.`,
       );
     }
     setCart((lines) => [
       ...lines,
-      { product: selected, product_uid: selected.uid, quantity, unit_price: unitPrice },
+      {
+        product: selected,
+        product_uid: selected.uid,
+        batch_uid: chosenBatch?.uid,
+        batchLabel: chosenBatch
+          ? `Batch bought ${formatDate(chosenBatch.purchased_at)}`
+          : 'Oldest batch first',
+        quantity,
+        unit_price: unitPrice,
+      },
     ]);
     setProductUid('');
+    setBatchUid(AUTO_BATCH);
     setQuantity('');
     setUnitPrice('');
     setLineError(null);
@@ -343,8 +424,9 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
     checkout.mutate(
       {
         shopUid,
-        items: cart.map(({ product_uid, quantity: qty, unit_price }) => ({
+        items: cart.map(({ product_uid, batch_uid, quantity: qty, unit_price }) => ({
           product_uid,
+          batch_uid,
           quantity: qty,
           unit_price,
         })),
@@ -358,13 +440,14 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       {/* Enter inside the line inputs adds the line; it must never submit the sale. */}
       <div className="rounded-xl border border-edge-strong p-4" onKeyDown={handleLineKeyDown}>
-        <div className="grid gap-4 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end">
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
           <Combobox
             label="Product"
             hint="Active products with stock on hand."
             value={productUid}
             onChange={(value) => {
               setProductUid(value);
+              setBatchUid(AUTO_BATCH);
               setLineError(null);
             }}
             options={options}
@@ -372,24 +455,48 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
             loading={picker.isFetching}
             placeholder="Search for a product…"
           />
+          <Select
+            label="Batch"
+            value={selected ? batchUid : AUTO_BATCH}
+            onChange={(value) => {
+              setBatchUid(value);
+              setLineError(null);
+            }}
+            disabled={!selected}
+            options={
+              selected ? batchOptions : [{ value: AUTO_BATCH, label: 'Select a product first' }]
+            }
+          />
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
           <NumberField label="Quantity" value={quantity} onChange={setQuantity} integer />
           <NumberField
             label="Unit price"
             value={unitPrice}
             onChange={setUnitPrice}
-            placeholder={selected?.min_price ? `min ${selected.min_price}` : undefined}
+            placeholder={floor !== null ? `min ${floor.toFixed(2)}` : undefined}
           />
           <Button
             type="button"
             variant="secondary"
             size="lg"
             onClick={addLine}
-            className="lg:mb-0.5"
+            className="col-span-2 sm:col-span-1 sm:mb-0.5"
           >
-            Add
+            Add to sale
           </Button>
         </div>
-        {lineError && <p className="mt-2 text-sm text-rose-400">{lineError}</p>}
+        {lineError ? (
+          <p className="mt-3 text-sm text-rose-400">{lineError}</p>
+        ) : (
+          selected && (
+            <p className="mt-3 text-xs text-text-muted">
+              {available} {selected.unit} available{chosenBatch ? ' in this batch' : ''}
+              {floor !== null &&
+                ` · minimum ${formatCurrency(floor.toFixed(2))} per ${selected.unit}`}
+            </p>
+          )
+        )}
       </div>
 
       {cart.length === 0 ? (
@@ -413,6 +520,9 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
                 <tr key={line.product_uid} className="border-b border-edge-strong last:border-0">
                   <td className="px-4 py-2.5 font-medium text-text-secondary">
                     {line.product.name}
+                    <span className="block text-xs font-normal text-text-muted">
+                      {line.batchLabel}
+                    </span>
                   </td>
                   <td className="px-4 py-2.5 text-text-secondary">
                     {line.quantity} {line.product.unit}

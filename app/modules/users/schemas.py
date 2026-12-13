@@ -19,6 +19,10 @@ class LoginRequest(BaseModel):
 
     phone: str = Field(min_length=3, max_length=32, examples=["+8801700000000"])
     password: str = Field(min_length=1, max_length=128, examples=["S3cret!pass"])
+    # Which sign-in portal sent this: superusers may use only the admin one and
+    # everyone else only the public one. Enforced server-side so no tokens are
+    # ever minted for the wrong portal.
+    admin: bool = False
 
 
 class RefreshRequest(BaseModel):

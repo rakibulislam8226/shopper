@@ -96,6 +96,8 @@ function invalidateAfterSale(queryClient: ReturnType<typeof useQueryClient>, sho
 
 export interface CheckoutItem {
   product_uid: string;
+  /** Sell from this batch only; omitted, the oldest batches go first. */
+  batch_uid?: string;
   quantity: string;
   unit_price: string;
 }

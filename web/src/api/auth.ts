@@ -30,6 +30,8 @@ export interface TokenPair {
 export interface LoginPayload {
   phone: string;
   password: string;
+  /** Admin portal sign-in; the server rejects a portal/account mismatch. */
+  admin?: boolean;
 }
 
 export interface LoginData {

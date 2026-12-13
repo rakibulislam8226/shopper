@@ -84,7 +84,9 @@ class StockInRequest(BaseModel):
     product_uid: UUID | None = None
     product_name: str | None = Field(default=None, min_length=1, max_length=255)
     quantity: int = Field(gt=0, le=_MAX_QUANTITY)
-    unit_cost: Decimal = Field(ge=0, le=_MAX_MONEY, decimal_places=2)
+    # Price paid for the goods, either per unit or for the whole quantity.
+    unit_cost: Decimal | None = Field(default=None, ge=0, le=_MAX_MONEY, decimal_places=2)
+    purchase_total: Decimal | None = Field(default=None, ge=0, le=_MAX_MONEY, decimal_places=2)
     carry_cost: Decimal = Field(default=Decimal("0"), ge=0, le=_MAX_MONEY, decimal_places=2)
     other_cost: Decimal = Field(default=Decimal("0"), ge=0, le=_MAX_MONEY, decimal_places=2)
     min_price: Decimal | None = Field(default=None, ge=0, le=_MAX_MONEY, decimal_places=2)
@@ -103,6 +105,8 @@ class StockInRequest(BaseModel):
     def _one_product(self) -> StockInRequest:
         if (self.product_uid is None) == (self.product_name is None):
             raise ValueError("Pick a product or type a new product name")
+        if (self.unit_cost is None) == (self.purchase_total is None):
+            raise ValueError("Enter either the unit cost or the total price")
         return self
 
 

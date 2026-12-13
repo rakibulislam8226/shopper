@@ -47,13 +47,20 @@ _REFERENCE = "purchase_return"
 _CENT = Decimal("0.01")
 
 
-def landed_cost(
-    batch_unit_cost: Decimal, batch_carry_cost: Decimal, batch_quantity: int, quantity: int
-) -> Decimal:
-    """What ``quantity`` units of a lot cost: unit cost plus their share of the
-    lot's carry cost, rounded to cents."""
-    share = batch_carry_cost * quantity / batch_quantity if batch_quantity > 0 else Decimal("0")
-    return (batch_unit_cost * quantity + share).quantize(_CENT, rounding=ROUND_HALF_UP)
+def landed_cost(lot_cost: Decimal, lot_quantity: int, quantity: int) -> Decimal:
+    """What ``quantity`` units of a lot cost: their share of ``lot_cost``,
+    rounded to cents."""
+    if lot_quantity <= 0:
+        return Decimal("0.00")
+    return (lot_cost * quantity / lot_quantity).quantize(_CENT, rounding=ROUND_HALF_UP)
+
+
+def refundable_lot_cost(batch: InventoryBatch) -> Decimal:
+    """What the supplier was paid for the lot: goods plus carry. Other costs
+    (rent, labour) are the shop's own and never come back on a return."""
+    if batch.total_unit_cost is not None:
+        return batch.total_unit_cost - batch.other_cost
+    return batch.unit_cost * batch.quantity + batch.carry_cost
 
 
 def _public(
@@ -96,9 +103,7 @@ async def return_to_supplier(
     # more in total than the lot cost.
     prior_quantity, prior_refund = await returned_so_far(db, batch_id=batch.id)
     limit = max(
-        landed_cost(
-            batch.unit_cost, batch.carry_cost, batch.quantity, prior_quantity + payload.quantity
-        )
+        landed_cost(refundable_lot_cost(batch), batch.quantity, prior_quantity + payload.quantity)
         - prior_refund,
         Decimal("0"),
     )

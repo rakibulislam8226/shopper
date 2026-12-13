@@ -64,9 +64,14 @@ def _return_conditions(
 
 
 def _unit_cost() -> Any:
-    """Per-unit cost of a batch: unit cost plus its share of carry and other costs."""
-    return InventoryBatch.unit_cost + (
-        InventoryBatch.carry_cost + InventoryBatch.other_cost
+    """Per-unit cost of a batch: its booked total (goods + carry + other)
+    spread over the units received. The total is exact even when a purchase
+    price doesn't divide evenly into a per-unit price."""
+    return func.coalesce(
+        InventoryBatch.total_unit_cost,
+        InventoryBatch.unit_cost * InventoryBatch.quantity
+        + InventoryBatch.carry_cost
+        + InventoryBatch.other_cost,
     ) / func.nullif(
         InventoryBatch.quantity, 0
     )

@@ -7,11 +7,6 @@ import { startSession } from '@lib/session';
 import { useAuthStore, useIsAuthenticated } from '@stores/auth';
 import { type FormEvent, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
-
-// Matches the public sign-in form's rejection message — not an access
-// boundary, just avoids revealing whether an account is a superuser.
-const NOT_AUTHORIZED_MESSAGE = 'Invalid phone number or password';
 
 export function AdminLoginPage() {
   const navigate = useNavigate();
@@ -27,16 +22,11 @@ export function AdminLoginPage() {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     login.mutate(
-      { phone: phone.trim(), password },
+      { phone: phone.trim(), password, admin: true },
       {
         onSuccess: (response) => {
           const data = response.data;
           if (!data) return;
-
-          if (!data.user.is_superuser) {
-            toast.error(NOT_AUTHORIZED_MESSAGE);
-            return;
-          }
 
           startSession(data.user.name, data.tokens, data.user.active_shop?.uid, true);
           void navigate('/admin', { replace: true });

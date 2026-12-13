@@ -30,7 +30,9 @@ async def login(
     payload: LoginRequest,
     db: AsyncSession = Depends(get_db),
 ) -> JSONResponse:
-    result = await service.login(db, phone=payload.phone, password=payload.password)
+    result = await service.login(
+        db, phone=payload.phone, password=payload.password, admin=payload.admin
+    )
     return success_response(
         data=result.model_dump(mode="json"),
         message="Login successful",

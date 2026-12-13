@@ -6,7 +6,7 @@ import { useAuthStore } from '@stores/auth';
 export const LOGIN_PATH = '/login';
 
 /** Route platform admins sign in on. */
-export const ADMIN_LOGIN_PATH = '/login/_admn';
+export const ADMIN_LOGIN_PATH = '/login/admin';
 
 /**
  * Whether a redirect target is safe to send the browser to.

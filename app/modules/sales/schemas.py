@@ -28,6 +28,8 @@ class SaleProductRef(BaseModel):
 
 class SaleItemRequest(BaseModel):
     product_uid: UUID
+    # Sell from this batch only; omitted, the oldest batches are used (FIFO).
+    batch_uid: UUID | None = None
     quantity: int = Field(gt=0, le=_MAX_QUANTITY)
     unit_price: Decimal = Field(ge=0, le=_MAX_MONEY, decimal_places=2)
 

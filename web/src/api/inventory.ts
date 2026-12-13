@@ -135,7 +135,9 @@ export interface StockInPayload {
   /** …or a name: matched case-insensitively, or created as a new product. */
   product_name?: string;
   quantity: string;
-  unit_cost: string;
+  /** The goods price: per unit, or for the whole quantity. Send exactly one. */
+  unit_cost?: string;
+  purchase_total?: string;
   carry_cost?: string;
   other_cost?: string;
   min_price?: string;

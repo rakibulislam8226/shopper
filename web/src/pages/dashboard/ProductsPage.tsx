@@ -1,3 +1,4 @@
+import { useInventoryBatches } from '@api/inventory';
 import {
   type CreateProductPayload,
   type Product,
@@ -23,10 +24,10 @@ import { Pagination } from '@components/ui/Pagination';
 import { Select, type SelectOption } from '@components/ui/Select';
 import { StatusPill } from '@components/ui/StatusPill';
 import { toFieldErrors } from '@lib/apiErrors';
-import { formatCurrency } from '@lib/format';
+import { formatCurrency, formatDate } from '@lib/format';
 import { useDebouncedValue } from '@lib/useDebouncedValue';
 import { useAuthStore } from '@stores/auth';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, Fragment, useRef, useState } from 'react';
 
 const PAGE_SIZE = 10;
 const MIN_SEARCH_LENGTH = 2;
@@ -141,6 +142,7 @@ function ProductsSection({ shopUid }: { shopUid: string }) {
       ) : (
         <>
           <ProductsTable
+            shopUid={shopUid}
             products={data?.products ?? []}
             canManage={canManage}
             onEdit={setEditingProduct}
@@ -180,16 +182,20 @@ function ProductsSection({ shopUid }: { shopUid: string }) {
 }
 
 function ProductsTable({
+  shopUid,
   products,
   canManage,
   onEdit,
   onToggleActive,
 }: {
+  shopUid: string;
   products: Product[];
   canManage: boolean;
   onEdit: (product: Product) => void;
   onToggleActive: (product: Product) => void;
 }) {
+  const [expanded, setExpanded] = useState<string | null>(null);
+
   if (products.length === 0) {
     return (
       <EmptySection
@@ -198,6 +204,8 @@ function ProductsTable({
       />
     );
   }
+
+  const columns = canManage ? 6 : 5;
 
   return (
     <div className="overflow-x-auto rounded-2xl border border-edge-strong bg-card">
@@ -218,58 +226,140 @@ function ProductsTable({
         </thead>
         <tbody>
           {products.map((product) => (
-            <tr key={product.uid} className="border-b border-edge-strong last:border-0">
-              <td className="px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-elevated text-text-muted">
-                    {product.image ? (
-                      <img src={product.image} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <BoxIcon className="h-4 w-4" />
-                    )}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-text-secondary">{product.name}</p>
-                    <p className="truncate text-xs text-text-muted">{product.sku ?? '—'}</p>
-                  </div>
-                </div>
-              </td>
-              <td className="px-4 py-3 text-text-secondary">{product.category?.name ?? '—'}</td>
-              <td className="px-4 py-3 whitespace-nowrap">
-                <p className="font-medium text-text-secondary">
-                  {product.stock.current} {product.unit} in stock
-                </p>
-                <p className="text-xs text-text-muted">{stockHistory(product.stock)}</p>
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
-                {product.min_price ? formatCurrency(product.min_price) : '—'}
-              </td>
-              <td className="px-4 py-3">
-                <StatusPill
-                  label={product.is_active ? 'Active' : 'Inactive'}
-                  tone={product.is_active ? 'positive' : 'negative'}
-                />
-              </td>
-              {canManage && (
-                <td className="px-4 py-3 whitespace-nowrap text-right">
-                  <div className="flex justify-end gap-2">
-                    <Button variant="secondary" size="sm" onClick={() => onEdit(product)}>
-                      Edit
-                    </Button>
-                    <Button
-                      variant={product.is_active ? 'danger' : 'secondary'}
-                      size="sm"
-                      onClick={() => onToggleActive(product)}
-                    >
-                      {product.is_active ? 'Deactivate' : 'Activate'}
-                    </Button>
+            <Fragment key={product.uid}>
+              <tr className="border-b border-edge-strong last:border-0">
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-elevated text-text-muted">
+                      {product.image ? (
+                        <img src={product.image} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <BoxIcon className="h-4 w-4" />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-text-secondary">{product.name}</p>
+                      <p className="truncate text-xs text-text-muted">{product.sku ?? '—'}</p>
+                    </div>
                   </div>
                 </td>
+                <td className="px-4 py-3 text-text-secondary">{product.category?.name ?? '—'}</td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <p className="font-medium text-text-secondary">
+                    {product.stock.current} {product.unit} in stock
+                  </p>
+                  <p className="text-xs text-text-muted">{stockHistory(product.stock)}</p>
+                  {product.stock.purchased > 0 && (
+                    <button
+                      type="button"
+                      aria-expanded={expanded === product.uid}
+                      onClick={() => setExpanded(expanded === product.uid ? null : product.uid)}
+                      className="mt-1 text-xs font-medium text-brand-text hover:underline"
+                    >
+                      {expanded === product.uid ? 'Hide batches' : 'View batches'}
+                    </button>
+                  )}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
+                  {product.min_price ? formatCurrency(product.min_price) : '—'}
+                </td>
+                <td className="px-4 py-3">
+                  <StatusPill
+                    label={product.is_active ? 'Active' : 'Inactive'}
+                    tone={product.is_active ? 'positive' : 'negative'}
+                  />
+                </td>
+                {canManage && (
+                  <td className="px-4 py-3 whitespace-nowrap text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button variant="secondary" size="sm" onClick={() => onEdit(product)}>
+                        Edit
+                      </Button>
+                      <Button
+                        variant={product.is_active ? 'danger' : 'secondary'}
+                        size="sm"
+                        onClick={() => onToggleActive(product)}
+                      >
+                        {product.is_active ? 'Deactivate' : 'Activate'}
+                      </Button>
+                    </div>
+                  </td>
+                )}
+              </tr>
+              {expanded === product.uid && (
+                <tr className="border-b border-edge-strong bg-elevated/40">
+                  <td colSpan={columns} className="px-4 py-3">
+                    <ProductBatches shopUid={shopUid} product={product} />
+                  </td>
+                </tr>
               )}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ProductBatches({ shopUid, product }: { shopUid: string; product: Product }) {
+  const { data, isLoading, isError } = useInventoryBatches(shopUid, {
+    productUid: product.uid,
+    status: 'all',
+    limit: 50,
+  });
+
+  if (isLoading) return <p className="text-xs text-text-muted">Loading batches…</p>;
+  if (isError || !data) return <p className="text-xs text-text-muted">Could not load batches.</p>;
+  if (data.batches.length === 0) return <p className="text-xs text-text-muted">No batches yet.</p>;
+
+  const showCost = data.batches.some((batch) => batch.unit_cost !== null);
+
+  return (
+    <div>
+      <table className="w-full text-left text-xs">
+        <thead>
+          <tr className="text-text-muted">
+            <th className="py-1.5 pr-4 font-medium">Bought</th>
+            <th className="py-1.5 pr-4 font-medium">Received</th>
+            <th className="py-1.5 pr-4 font-medium">Left</th>
+            {showCost && <th className="py-1.5 pr-4 font-medium">Cost / unit</th>}
+            <th className="py-1.5 pr-4 font-medium">Min. price</th>
+            <th className="py-1.5 font-medium">Supplier</th>
+          </tr>
+        </thead>
+        <tbody className="text-text-secondary">
+          {data.batches.map((batch) => (
+            <tr key={batch.uid} className={batch.remaining_quantity === 0 ? 'opacity-60' : ''}>
+              <td className="py-1.5 pr-4 whitespace-nowrap">{formatDate(batch.purchased_at)}</td>
+              <td className="py-1.5 pr-4">
+                {batch.quantity} {product.unit}
+              </td>
+              <td className="py-1.5 pr-4">
+                {batch.remaining_quantity === 0
+                  ? 'Sold out'
+                  : `${batch.remaining_quantity} ${product.unit}`}
+              </td>
+              {showCost && (
+                <td className="py-1.5 pr-4 whitespace-nowrap">
+                  {batch.total_cost && batch.quantity > 0
+                    ? formatCurrency((Number(batch.total_cost) / batch.quantity).toFixed(2))
+                    : '—'}
+                </td>
+              )}
+              <td className="py-1.5 pr-4 whitespace-nowrap">
+                {batch.min_price ? formatCurrency(batch.min_price) : '—'}
+              </td>
+              <td className="py-1.5">{batch.supplier_name ?? '—'}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      {data.meta.total > data.batches.length && (
+        <p className="mt-2 text-xs text-text-muted">
+          Showing the latest {data.batches.length} of {data.meta.total} batches. See Inventory for
+          all.
+        </p>
+      )}
     </div>
   );
 }

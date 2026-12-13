@@ -120,11 +120,23 @@ async def _revoke_refresh_jti(subject: str, jti: str) -> bool:
     return bool(await redis_client.delete(_refresh_key(subject, jti)))
 
 
-async def login(db: AsyncSession, phone: str, password: str) -> LoginResponse:
-    """Authenticate by phone + password and return the user with fresh tokens."""
+async def login(
+    db: AsyncSession, phone: str, password: str, *, admin: bool = False
+) -> LoginResponse:
+    """Authenticate by phone + password and return the user with fresh tokens.
+
+    ``admin`` names the portal: superusers sign in only through the admin one,
+    everyone else only through the public one.
+    """
     user = await get_user_by_phone(db, phone)
     if user is None or not verify_password(password, user.password_hash):
         logger.info("login_failed", phone=phone)
+        raise AppError(_INVALID_CREDENTIALS, status_code=status.HTTP_401_UNAUTHORIZED)
+
+    # Wrong portal: same message as a bad password, so neither form reveals
+    # whether an account is a superuser.
+    if user.is_superuser != admin:
+        logger.info("login_rejected_wrong_portal", user_uid=str(user.uid), admin=admin)
         raise AppError(_INVALID_CREDENTIALS, status_code=status.HTTP_401_UNAUTHORIZED)
 
     if not user.is_active:
