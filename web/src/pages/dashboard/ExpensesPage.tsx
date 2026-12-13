@@ -23,19 +23,13 @@ import { formatCurrency, formatDate, todayIsoDate } from '@lib/format';
 import { useClampPage } from '@lib/useClampPage';
 import { useAuthStore } from '@stores/auth';
 import { type FormEvent, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const PAGE_SIZE = 10;
 const ALL = 'all';
 const NO_STAFF = 'none';
 
 type Period = 'month' | '30d' | 'last-month' | 'all';
-
-const PERIOD_OPTIONS: SelectOption<Period>[] = [
-  { value: 'month', label: 'This month' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: 'last-month', label: 'Last month' },
-  { value: 'all', label: 'All time' },
-];
 
 function isoDate(value: Date): string {
   const month = String(value.getMonth() + 1).padStart(2, '0');
@@ -64,24 +58,23 @@ function periodRange(period: Period): { startDate?: string; endDate?: string } {
 }
 
 export function ExpensesPage() {
+  const { t } = useTranslation('expenses');
   const activeShopUid = useAuthStore((state) => state.activeShopUid);
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Expenses" description="Rent, salaries, bills and other running costs." />
+      <PageHeader title={t('title')} description={t('description')} />
       {activeShopUid ? (
         <ExpensesSection shopUid={activeShopUid} />
       ) : (
-        <EmptySection
-          title="No active shop"
-          description="Select a shop from the switcher to manage its expenses."
-        />
+        <EmptySection title={t('noShop.title')} description={t('noShop.description')} />
       )}
     </div>
   );
 }
 
 function ExpensesSection({ shopUid }: { shopUid: string }) {
+  const { t } = useTranslation('expenses');
   const [period, setPeriod] = useState<Period>('month');
   const [categoryFilter, setCategoryFilter] = useState<string>(ALL);
   const [page, setPage] = useState(1);
@@ -99,16 +92,17 @@ function ExpensesSection({ shopUid }: { shopUid: string }) {
   useClampPage(data?.meta, setPage);
 
   if ((error as { httpStatus?: number } | null)?.httpStatus === 403) {
-    return (
-      <EmptySection
-        title="Owner or manager only"
-        description="Expenses are part of the shop's books. Ask the owner or a manager if you need to record one."
-      />
-    );
+    return <EmptySection title={t('forbidden.title')} description={t('forbidden.description')} />;
   }
 
+  const periodOptions: SelectOption<Period>[] = [
+    { value: 'month', label: t('common:thisMonth') },
+    { value: '30d', label: t('common:last30Days') },
+    { value: 'last-month', label: t('common:lastMonth') },
+    { value: 'all', label: t('common:allTime') },
+  ];
   const categoryOptions: SelectOption<string>[] = [
-    { value: ALL, label: 'All categories' },
+    { value: ALL, label: t('allCategories') },
     ...(categories.data ?? []).map((category) => ({ value: category.uid, label: category.name })),
   ];
   const topCategories = data?.summary.by_category.slice(0, 3) ?? [];
@@ -118,12 +112,12 @@ function ExpensesSection({ shopUid }: { shopUid: string }) {
       {data && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <article className="rounded-2xl border border-edge-strong bg-card p-4">
-            <p className="text-sm text-text-muted">Total spent</p>
+            <p className="text-sm text-text-muted">{t('totalSpent')}</p>
             <p className="mt-1 text-2xl font-semibold text-text-primary">
               {formatCurrency(data.summary.total_amount)}
             </p>
             <p className="mt-0.5 text-xs text-text-muted">
-              {data.summary.count} {data.summary.count === 1 ? 'expense' : 'expenses'}
+              {t('expenseCount', { count: data.summary.count })}
             </p>
           </article>
           {topCategories.map((category) => (
@@ -137,7 +131,11 @@ function ExpensesSection({ shopUid }: { shopUid: string }) {
               </p>
               <p className="mt-0.5 text-xs text-text-muted">
                 {Number(data.summary.total_amount) > 0
-                  ? `${Math.round((Number(category.amount) / Number(data.summary.total_amount)) * 100)}% of total`
+                  ? t('percentOfTotal', {
+                      percent: Math.round(
+                        (Number(category.amount) / Number(data.summary.total_amount)) * 100,
+                      ),
+                    })
                   : '—'}
               </p>
             </article>
@@ -154,7 +152,7 @@ function ExpensesSection({ shopUid }: { shopUid: string }) {
               setPeriod(value);
               setPage(1);
             }}
-            options={PERIOD_OPTIONS}
+            options={periodOptions}
           />
         </div>
         <div className="w-48 shrink-0">
@@ -170,33 +168,30 @@ function ExpensesSection({ shopUid }: { shopUid: string }) {
         </div>
         <div className="flex-1" />
         <Button variant="primary" size="lg" onClick={() => setEditing('new')}>
-          Add expense
+          {t('add')}
         </Button>
       </div>
 
       {isError ? (
-        <p className="text-sm text-rose-400">Unable to load expenses.</p>
+        <p className="text-sm text-rose-400">{t('loadError')}</p>
       ) : isLoading && !data ? (
         <TableSkeleton />
       ) : !data || data.expenses.length === 0 ? (
-        <EmptySection
-          title="No expenses found"
-          description="Try a different period or category, or add an expense."
-        />
+        <EmptySection title={t('empty.title')} description={t('empty.description')} />
       ) : (
         <>
           <div className="overflow-x-auto rounded-2xl border border-edge-strong bg-card">
             <table className="w-full min-w-200 text-left text-sm">
               <thead>
                 <tr className="border-b border-edge-strong text-xs text-text-muted">
-                  <th className="px-4 py-3 font-medium">Date</th>
-                  <th className="px-4 py-3 font-medium">Category</th>
-                  <th className="px-4 py-3 font-medium">Description</th>
-                  <th className="px-4 py-3 font-medium">Paid to</th>
-                  <th className="px-4 py-3 font-medium">Amount</th>
-                  <th className="px-4 py-3 font-medium">Added by</th>
+                  <th className="px-4 py-3 font-medium">{t('common:date')}</th>
+                  <th className="px-4 py-3 font-medium">{t('table.category')}</th>
+                  <th className="px-4 py-3 font-medium">{t('table.description')}</th>
+                  <th className="px-4 py-3 font-medium">{t('table.paidTo')}</th>
+                  <th className="px-4 py-3 font-medium">{t('table.amount')}</th>
+                  <th className="px-4 py-3 font-medium">{t('table.addedBy')}</th>
                   <th className="px-4 py-3 font-medium">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t('common:actions')}</span>
                   </th>
                 </tr>
               </thead>
@@ -225,7 +220,7 @@ function ExpensesSection({ shopUid }: { shopUid: string }) {
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="flex justify-end gap-2">
                         <Button variant="secondary" size="sm" onClick={() => setEditing(expense)}>
-                          Edit
+                          {t('common:edit')}
                         </Button>
                         <Button
                           variant="secondary"
@@ -233,7 +228,7 @@ function ExpensesSection({ shopUid }: { shopUid: string }) {
                           className="text-rose-500 hover:text-rose-500"
                           onClick={() => setDeleting(expense)}
                         >
-                          Delete
+                          {t('common:delete')}
                         </Button>
                       </div>
                     </td>
@@ -249,7 +244,7 @@ function ExpensesSection({ shopUid }: { shopUid: string }) {
       <Modal
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={editing === 'new' ? 'Add expense' : 'Edit expense'}
+        title={editing === 'new' ? t('add') : t('edit')}
         size="lg"
       >
         {editing !== null && (
@@ -264,7 +259,7 @@ function ExpensesSection({ shopUid }: { shopUid: string }) {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title="Delete expense?"
+        title={t('deleteTitle')}
         size="sm"
       >
         {deleting && (
@@ -284,6 +279,7 @@ function ExpenseForm({
   expense?: Expense;
   onDone: () => void;
 }) {
+  const { t } = useTranslation('expenses');
   const categories = useExpenseCategories(shopUid);
   const createCategory = useCreateExpenseCategory();
   const employees = useEmployees(shopUid, { limit: 100 });
@@ -301,7 +297,7 @@ function ExpenseForm({
     label: category.name,
   }));
   const staffOptions = [
-    { value: NO_STAFF, label: 'Not a staff payment' },
+    { value: NO_STAFF, label: t('form.noStaff') },
     ...(employees.data?.members ?? []).map((member) => ({
       value: member.user_uid,
       label: member.name,
@@ -331,13 +327,13 @@ function ExpenseForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <Combobox
-        label="Category"
+        label={t('form.category')}
         required
-        hint="Search for one, or type a new name to create it (e.g. Rent, Salary, Electricity)."
+        hint={t('form.categoryHint')}
         value={categoryUid}
         onChange={setCategoryUid}
         options={categoryOptions}
-        placeholder="Search or create a category…"
+        placeholder={t('form.categoryPlaceholder')}
         error={fieldErrors.category_uid}
         onCreate={(name) =>
           createCategory.mutate(
@@ -350,7 +346,7 @@ function ExpenseForm({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <NumberField
-          label="Amount"
+          label={t('form.amount')}
           required
           value={amount}
           onChange={setAmount}
@@ -358,7 +354,7 @@ function ExpenseForm({
           min="0.01"
         />
         <label className="flex flex-col gap-1.5">
-          <FieldLabel required>Date</FieldLabel>
+          <FieldLabel required>{t('form.date')}</FieldLabel>
           <input
             type="date"
             value={expenseDate}
@@ -372,7 +368,7 @@ function ExpenseForm({
       </div>
 
       <Select
-        label="Paid to staff member"
+        label={t('form.staff')}
         value={staffUid}
         onChange={setStaffUid}
         options={staffOptions}
@@ -380,22 +376,22 @@ function ExpenseForm({
       />
 
       <TextField
-        label="Description"
+        label={t('form.description')}
         value={description}
         onChange={setDescription}
         error={fieldErrors.description}
-        placeholder="Optional — e.g. December electricity bill"
+        placeholder={t('form.descriptionPlaceholder')}
       />
 
       <Button
         type="submit"
         size="lg"
         isLoading={save.isPending}
-        loadingText="Saving…"
+        loadingText={t('common:saving')}
         disabled={!categoryUid}
         className="mt-1 self-end"
       >
-        {expense ? 'Save changes' : 'Add expense'}
+        {expense ? t('common:saveChanges') : t('add')}
       </Button>
     </form>
   );
@@ -410,23 +406,27 @@ function DeleteExpense({
   expense: Expense;
   onDone: () => void;
 }) {
+  const { t } = useTranslation('expenses');
   const remove = useDeleteExpense();
 
   return (
     <div className="flex flex-col gap-5">
       <p className="text-sm text-text-secondary">
-        {expense.category.name} · {formatCurrency(expense.amount)} on{' '}
-        {formatDate(expense.expense_date)} will be removed from every total.
+        {t('deleteBody', {
+          category: expense.category.name,
+          amount: formatCurrency(expense.amount),
+          date: formatDate(expense.expense_date),
+        })}
       </p>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" size="lg" onClick={onDone}>
-          Cancel
+          {t('common:cancel')}
         </Button>
         <Button
           variant="danger"
           size="lg"
           isLoading={remove.isPending}
-          loadingText="Deleting…"
+          loadingText={t('deleting')}
           onClick={() =>
             remove.mutate(
               { shopUid, expenseUid: expense.uid },
@@ -434,7 +434,7 @@ function DeleteExpense({
             )
           }
         >
-          Delete
+          {t('common:delete')}
         </Button>
       </div>
     </div>

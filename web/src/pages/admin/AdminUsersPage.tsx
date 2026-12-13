@@ -9,12 +9,14 @@ import { StatusPill } from '@components/ui/StatusPill';
 import { formatDateTime } from '@lib/format';
 import { useDebouncedValue } from '@lib/useDebouncedValue';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 const PAGE_SIZE = 10;
 const MIN_SEARCH_LENGTH = 2;
 
 export function AdminUsersPage() {
+  const { t } = useTranslation('admin');
   const navigate = useNavigate();
   const [searchInput, setSearchInput] = useState('');
   const [page, setPage] = useState(1);
@@ -26,7 +28,7 @@ export function AdminUsersPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title="Users" description="Every account on the platform." />
+      <PageHeader title={t('users.title')} description={t('users.description')} />
 
       <SearchInput
         className="mb-4"
@@ -36,11 +38,11 @@ export function AdminUsersPage() {
           setPage(1);
         }}
         loading={isFetching && searchInput.trim() !== ''}
-        placeholder="Search by name or phone"
+        placeholder={t('users.searchPlaceholder')}
       />
 
       {isError ? (
-        <p className="text-sm text-rose-400">Unable to load users.</p>
+        <p className="text-sm text-rose-400">{t('users.loadError')}</p>
       ) : isLoading && !data ? (
         <TableSkeleton />
       ) : (
@@ -57,8 +59,10 @@ export function AdminUsersPage() {
 }
 
 function UsersTable({ users, onOpen }: { users: AdminUser[]; onOpen: (userUid: string) => void }) {
+  const { t } = useTranslation('admin');
+
   if (users.length === 0) {
-    return <EmptySection title="No users found" description="Try a different search." />;
+    return <EmptySection title={t('users.emptyTitle')} description={t('users.emptyDescription')} />;
   }
 
   return (
@@ -66,10 +70,10 @@ function UsersTable({ users, onOpen }: { users: AdminUser[]; onOpen: (userUid: s
       <table className="w-full min-w-170 text-left text-sm">
         <thead>
           <tr className="border-b border-edge-strong text-xs text-text-muted">
-            <th className="px-4 py-3 font-medium">Name</th>
-            <th className="px-4 py-3 font-medium">Organizations</th>
-            <th className="px-4 py-3 font-medium">Status</th>
-            <th className="px-4 py-3 font-medium">Last login</th>
+            <th className="px-4 py-3 font-medium">{t('common:name')}</th>
+            <th className="px-4 py-3 font-medium">{t('users.colOrganizations')}</th>
+            <th className="px-4 py-3 font-medium">{t('common:status')}</th>
+            <th className="px-4 py-3 font-medium">{t('users.colLastLogin')}</th>
           </tr>
         </thead>
         <tbody>
@@ -113,7 +117,7 @@ function UsersTable({ users, onOpen }: { users: AdminUser[]; onOpen: (userUid: s
               </td>
               <td className="px-4 py-3">
                 <StatusPill
-                  label={user.is_active ? 'Active' : 'Deactivated'}
+                  label={user.is_active ? t('status.active') : t('users.deactivated')}
                   tone={user.is_active ? 'positive' : 'negative'}
                 />
               </td>

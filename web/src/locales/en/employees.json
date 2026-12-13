@@ -1,0 +1,78 @@
+{
+  "title": "Employees",
+  "description": "Everyone with access to your organization — owners, managers, and staff.",
+  "noShop": {
+    "title": "No active shop",
+    "description": "Select a shop from the switcher to manage its employees."
+  },
+  "loadError": "Unable to load this shop's employees.",
+  "searchPlaceholder": "Search by name or phone",
+  "allRoles": "All roles",
+  "roleStaff": "Staff (salesman)",
+  "roleStaffDesc": "Sells and records transactions",
+  "roleManagerDesc": "Can also add staff and manage the shop",
+  "addEmployee": "Add employee",
+  "adding": "Adding…",
+  "role": "Role",
+  "totalSales": "Total sales",
+  "lastLogin": "Last login",
+  "changeRole": "Change role",
+  "removing": "Removing…",
+  "status": {
+    "active": "Active",
+    "invited": "Invited",
+    "removed": "Removed",
+    "resigned": "Resigned"
+  },
+  "addModal": {
+    "title": "Add a manager or staff member",
+    "inviteDescription": "Share a link — they set their own password. An existing account just confirms its password.",
+    "directDescription": "If this phone number already has an account, it's attached to this shop as-is.",
+    "modeInvite": "Invite by link",
+    "modeDirect": "Set a password myself"
+  },
+  "shareModal": {
+    "title": "Share the invite link",
+    "description": "Send this to {{name}}. It works once and expires {{expires}}."
+  },
+  "editModal": {
+    "description": "Update {{name}}'s access level."
+  },
+  "removeModal": {
+    "title": "Remove this member?",
+    "description": "{{name}} will lose access to this shop immediately. This can't be undone from here."
+  },
+  "empty": {
+    "title": "No employees found",
+    "description": "Try a different search or filter, or add a manager or staff member to get started."
+  },
+  "fullName": "Full name",
+  "initialPassword": "Initial password",
+  "confirmPassword": "Confirm password",
+  "passwordMismatch": "Passwords don't match",
+  "creatingLink": "Creating link…",
+  "createInviteLink": "Create invite link",
+  "whatsappMessage": "You're invited to join our shop on Shopper. Open this link to set up your account: {{url}}",
+  "inviteLink": "Invite link",
+  "linkWarning": "Anyone with this link can join as {{name}}, so send it only to them. You won't see it again — use “New link” in the pending list if it gets lost.",
+  "sendWhatsapp": "Send on WhatsApp",
+  "copyLink": "Copy link",
+  "done": "Done",
+  "pending": {
+    "title": "Pending invites",
+    "description": "Waiting for these people to open their link and set a password.",
+    "invitedBy": "invited by {{name}}",
+    "status": {
+      "pending": "Waiting",
+      "expired": "Expired"
+    },
+    "expired": "Expired",
+    "expires": "Expires",
+    "newLink": "New link"
+  },
+  "toast": {
+    "addError": "Unable to add employee",
+    "roleError": "Unable to update role",
+    "removeError": "Unable to remove member"
+  }
+}

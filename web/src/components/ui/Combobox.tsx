@@ -2,6 +2,7 @@ import { FieldError } from '@components/ui/FieldError';
 import { FieldLabel } from '@components/ui/FieldLabel';
 import { cn } from '@lib/cn';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { CheckIcon, ChevronDownIcon, SearchIcon } from './icons';
 import { Spinner } from './Spinner';
@@ -59,7 +60,7 @@ export function Combobox({
   value,
   onChange,
   options,
-  placeholder = 'Search…',
+  placeholder,
   error,
   size = 'md',
   onCreate,
@@ -67,6 +68,7 @@ export function Combobox({
   onQueryChange,
   loading = false,
 }: ComboboxProps) {
+  const { t } = useTranslation('nav');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -204,7 +206,9 @@ export function Combobox({
             }}
             onFocus={openList}
             onKeyDown={handleKeyDown}
-            placeholder={open && selected ? selected.label : placeholder}
+            placeholder={
+              open && selected ? selected.label : (placeholder ?? t('ui.searchPlaceholder'))
+            }
             className="w-full min-w-0 truncate bg-transparent text-text-primary outline-none placeholder:text-text-faint"
           />
           {loading && open ? (
@@ -283,13 +287,19 @@ export function Combobox({
                   creating && 'cursor-wait opacity-60',
                 )}
               >
-                {creating ? 'Creating…' : `Create "${query.trim()}"`}
+                {creating
+                  ? t('common:creating')
+                  : t('common:createOption', { value: query.trim() })}
               </li>
             )}
 
             {rowCount === 0 && (
               <li className="px-3 py-2 text-sm text-text-muted">
-                {loading ? 'Searching…' : query.trim() ? 'No matches' : 'Nothing to show'}
+                {loading
+                  ? t('common:searching')
+                  : query.trim()
+                    ? t('common:noMatches')
+                    : t('common:nothingToShow')}
               </li>
             )}
           </ul>

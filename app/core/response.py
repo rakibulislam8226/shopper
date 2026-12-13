@@ -29,6 +29,8 @@ from fastapi import status as http_status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from app.core.i18n import translate
+
 
 class PaginationMeta(BaseModel):
     """Metadata payload for paginated list endpoints."""
@@ -84,7 +86,7 @@ def success_response(
     meta_dict = meta.model_dump() if isinstance(meta, BaseModel) else meta
     content = {
         "status": True,
-        "message": message,
+        "message": translate(message),
         "data": data,
         "error": None,
         "meta": meta_dict,
@@ -123,9 +125,11 @@ def error_response(
     """
     content = {
         "status": False,
-        "message": message,
+        "message": translate(message),
         "data": None,
-        "error": [e.model_dump() for e in errors] if errors else None,
+        "error": (
+            [{"field": e.field, "msg": translate(e.msg)} for e in errors] if errors else None
+        ),
         "meta": None,
     }
     return JSONResponse(status_code=status_code, content=content, headers=headers)

@@ -3,16 +3,13 @@ import { WarningIcon } from '@components/ui/icons';
 import { Spinner } from '@components/ui/Spinner';
 import { useAuthStore } from '@stores/auth';
 import { type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
-const STATUS_MESSAGE: Record<string, string> = {
-  pending: "This organization's registration is still pending review.",
-  suspended: 'This organization has been suspended.',
-  rejected: "This organization's registration was rejected.",
-  removed: 'This organization has been removed.',
-};
+const STATUS_MESSAGE_KEYS = ['pending', 'suspended', 'rejected', 'removed'];
 
 /** Blocks every dashboard screen until the active shop is ACTIVE. */
 export function OrganizationGate({ children }: { children: ReactNode }) {
+  const { t } = useTranslation('nav');
   const activeShopUid = useAuthStore((state) => state.activeShopUid);
   const { data: shop, isLoading } = useShopStatus(activeShopUid);
 
@@ -21,7 +18,11 @@ export function OrganizationGate({ children }: { children: ReactNode }) {
   // calls are refused, so rendering early would only flash errors.
   if (isLoading) {
     return (
-      <div className="flex justify-center py-24 text-text-faint" role="status" aria-label="Loading">
+      <div
+        className="flex justify-center py-24 text-text-faint"
+        role="status"
+        aria-label={t('common:loading')}
+      >
         <Spinner className="h-5 w-5" />
       </div>
     );
@@ -33,10 +34,10 @@ export function OrganizationGate({ children }: { children: ReactNode }) {
           <WarningIcon className="h-6 w-6" />
         </span>
         <h2 className="text-base font-semibold text-text-secondary">
-          {STATUS_MESSAGE[shop.status] ?? 'This organization is not active.'}
+          {t(STATUS_MESSAGE_KEYS.includes(shop.status) ? `gate.${shop.status}` : 'gate.inactive')}
         </h2>
         <p className="max-w-sm text-sm leading-relaxed text-text-muted">
-          {shop.rejection_reason || 'Contact your administrator to get access to these features.'}
+          {shop.rejection_reason || t('gate.contactAdmin')}
         </p>
       </div>
     );

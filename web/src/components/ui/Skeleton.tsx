@@ -1,4 +1,5 @@
 import { cn } from '@lib/cn';
+import { useTranslation } from 'react-i18next';
 
 /** A shimmering placeholder block, sized by the caller. */
 export function Skeleton({ className }: { className?: string }) {
@@ -18,10 +19,11 @@ export function Skeleton({ className }: { className?: string }) {
  * instead of jumping from a line of text to a full table.
  */
 export function TableSkeleton({ rows = 6, columns = 4 }: { rows?: number; columns?: number }) {
+  const { t } = useTranslation();
   return (
     <div
       role="status"
-      aria-label="Loading"
+      aria-label={t('common:loading')}
       className="overflow-hidden rounded-2xl border border-edge-strong bg-card"
     >
       <div className="flex gap-6 border-b border-edge-strong px-4 py-3.5">
@@ -52,8 +54,9 @@ export function TableSkeleton({ rows = 6, columns = 4 }: { rows?: number; column
 
 /** Stand-in for a page of stat cards over a content panel. */
 export function PageSkeleton() {
+  const { t } = useTranslation();
   return (
-    <div role="status" aria-label="Loading" className="flex flex-col gap-4">
+    <div role="status" aria-label={t('common:loading')} className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, index) => (
           <div key={index} className="rounded-2xl border border-edge-strong bg-card p-5">

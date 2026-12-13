@@ -1,5 +1,6 @@
 import Axios, { type AxiosInstance } from 'axios';
 
+import { currentLanguage } from '../i18n';
 import { attachAuthPlugin } from './auth';
 import { attachDedupePlugin } from './dedupe';
 import { attachToastPlugin } from './toast';
@@ -25,6 +26,13 @@ export const axios: AxiosInstance = Axios.create({
 // first; the toast plugin then normalises whatever is left into an
 // ApiResponse. Reversed, the auth plugin would receive an already-normalised
 // object with no `config` to replay.
+// Every request carries the chosen language, so the server answers (toasts,
+// field errors) in it.
+axios.interceptors.request.use((config) => {
+  config.headers['Accept-Language'] = currentLanguage();
+  return config;
+});
+
 attachDedupePlugin(axios);
 attachAuthPlugin(axios);
 attachToastPlugin(axios);

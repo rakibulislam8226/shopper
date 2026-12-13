@@ -21,6 +21,8 @@ leak internals to the client.
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -28,6 +30,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.i18n import translate, translate_validation
 from app.core.logging import get_logger
 from app.core.response import ApiFieldError, error_response
 
@@ -55,7 +58,10 @@ def _field_errors_from_pydantic(
 ) -> list[ApiFieldError]:
     return [
         ApiFieldError(
-            field=_field_from_loc(tuple(e.get("loc", ()))), msg=e.get("msg", "Invalid value")
+            field=_field_from_loc(tuple(e.get("loc", ()))),
+            msg=translate_validation(
+                e.get("type", ""), e.get("msg", "Invalid value"), e.get("ctx")
+            ),
         )
         for e in exc.errors()
     ]
@@ -77,18 +83,23 @@ class AppError(Exception):
         status_code: int = status.HTTP_400_BAD_REQUEST,
         field: str | None = None,
         headers: dict[str, str] | None = None,
+        params: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(detail)
         self.detail = detail
+        # Values for ``{placeholders}`` in ``detail``: filled in after the
+        # message is translated, so the template stays the translation key.
+        self.params = params
         self.status_code = status_code
         self.field = field
         self.headers = headers
 
 
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
-    errors = [ApiFieldError(field=exc.field, msg=exc.detail)] if exc.field else None
+    message = translate(exc.detail, exc.params)
+    errors = [ApiFieldError(field=exc.field, msg=message)] if exc.field else None
     return error_response(
-        message=exc.detail,
+        message=message,
         errors=errors,
         status_code=exc.status_code,
         headers=exc.headers,
@@ -152,6 +163,13 @@ async def db_error_handler(request: Request, exc: DBAPIError) -> JSONResponse:
         return error_response(
             message="This conflicts with an existing record. Refresh and try again.",
             status_code=status.HTTP_409_CONFLICT,
+        )
+    if code in ("55P03", "57014"):
+        # Lock wait or statement timeout: the database is busy, not broken.
+        logger.warning("db_busy", path=request.url.path, sqlstate=code)
+        return error_response(
+            message="The server is busy. Please try again in a moment.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
     if code.startswith("22"):
         logger.warning("db_invalid_value", path=request.url.path, sqlstate=code)

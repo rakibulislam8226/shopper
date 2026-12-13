@@ -1,0 +1,59 @@
+{
+  "noShop": {
+    "title": "No active shop"
+  },
+  "uploading": "Uploading…",
+  "status": {
+    "active": "Active",
+    "pending": "Pending review",
+    "suspended": "Suspended",
+    "rejected": "Rejected",
+    "removed": "Removed"
+  },
+  "profile": {
+    "title": "Shop profile",
+    "description": "Name, contact details, and address.",
+    "noShopDescription": "Select a shop from the switcher to manage its profile.",
+    "loadError": "Unable to load this shop's profile.",
+    "approvalStatus": "Approval status",
+    "logo": "Logo",
+    "replaceLogo": "Replace logo",
+    "uploadLogo": "Upload logo",
+    "shopName": "Shop name",
+    "email": "Email",
+    "address": "Address"
+  },
+  "documents": {
+    "title": "Documents",
+    "description": "Owner NID and supporting documents for shop approval.",
+    "noShopDescription": "Select a shop from the switcher to manage its documents.",
+    "loadError": "Unable to load this shop's documents.",
+    "types": {
+      "owner_nid": "Owner NID",
+      "trade_license": "Trade License",
+      "tin_certificate": "TIN Certificate",
+      "other": "Other document"
+    },
+    "none": "No documents submitted yet. The owner NID is required for approval.",
+    "view": "View uploaded file",
+    "notSubmitted": "Not submitted yet",
+    "replace": "Replace",
+    "upload": "Upload"
+  },
+  "organizations": {
+    "title": "Organizations",
+    "description": "The shops you work in. Switch to one to see and manage its data.",
+    "loadError": "Unable to load your shops.",
+    "yourRole": "Your role: {{role}}",
+    "status": {
+      "active": "Active",
+      "pending": "Under review",
+      "suspended": "Suspended",
+      "rejected": "Rejected",
+      "removed": "Removed"
+    },
+    "current": "Current",
+    "switching": "Switching…",
+    "switch": "Switch"
+  }
+}

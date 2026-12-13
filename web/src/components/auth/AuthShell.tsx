@@ -1,3 +1,4 @@
+import { LanguageSwitch } from '@components/auth/LanguageSwitch';
 import { BrandLogo } from '@components/layout/BrandLogo';
 import { type ReactNode } from 'react';
 
@@ -36,6 +37,7 @@ export function AuthShell({
         className="animate-drift pointer-events-none absolute right-[12%] bottom-1/4 h-72 w-72 rounded-full bg-purple-500/10 blur-3xl"
       />
 
+      <LanguageSwitch className="absolute top-4 right-4 z-10" />
       <div className="relative w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           <BrandLogo />

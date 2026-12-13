@@ -1,6 +1,9 @@
 import { type ApiErrorResponse } from '@lib/apiErrors';
+import { useIdempotencyKey } from '@lib/idempotency';
 import { axios } from '@plugins/axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import i18n from '@/i18n';
 
 import { type ApiResponse, type PaginationMeta } from './types';
 
@@ -66,13 +69,20 @@ export interface PurchaseReturnPayload {
 
 export function useReturnToSupplier() {
   const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
 
   return useMutation<ApiResponse<PurchaseReturn>, ApiErrorResponse, PurchaseReturnPayload>({
     mutationFn: async ({ shopUid, ...body }) => {
       const response = await axios.post<ApiResponse<PurchaseReturn>>(
         `/shops/${shopUid}/purchases/returns`,
         body,
-        { toast: { success: 'Returned to supplier', error: 'Unable to record the return' } },
+        {
+          headers: idempotency.headers(),
+          toast: {
+            success: i18n.t('inventory:toast.returnSuccess'),
+            error: i18n.t('inventory:toast.returnError'),
+          },
+        },
       );
       return response.data;
     },
@@ -88,5 +98,6 @@ export function useReturnToSupplier() {
         void queryClient.invalidateQueries({ queryKey: [key, shopUid] });
       }
     },
+    onSettled: (_data, error) => idempotency.settle(error),
   });
 }

@@ -1,0 +1,103 @@
+{
+  "nav": {
+    "overview": "ওভারভিউ",
+    "organizations": "প্রতিষ্ঠান",
+    "users": "ইউজার",
+    "open": "নেভিগেশন খুলুন",
+    "close": "নেভিগেশন বন্ধ করুন"
+  },
+  "badge": "অ্যাডমিন",
+  "platformAdmin": "প্ল্যাটফর্ম অ্যাডমিন",
+  "superuser": "সুপারইউজার",
+  "signOut": "সাইন আউট",
+  "status": {
+    "all": "সব স্ট্যাটাস",
+    "pending": "পর্যালোচনার অপেক্ষায়",
+    "active": "সক্রিয়",
+    "rejected": "প্রত্যাখ্যাত",
+    "suspended": "স্থগিত",
+    "removed": "অপসারিত"
+  },
+  "documentTypes": {
+    "owner_nid": "মালিকের এনআইডি",
+    "trade_license": "ট্রেড লাইসেন্স",
+    "tin_certificate": "টিআইএন সনদ",
+    "other": "অন্যান্য ডকুমেন্ট"
+  },
+  "overview": {
+    "welcome": "স্বাগতম, {{name}}",
+    "welcomeFallback": "আপনি",
+    "description": "প্ল্যাটফর্মজুড়ে দোকান ও অ্যাকাউন্টের সংখ্যা।",
+    "loadError": "প্ল্যাটফর্মের পরিসংখ্যান লোড করা যায়নি।",
+    "pendingReview": "পর্যালোচনার অপেক্ষায়",
+    "activeShops": "সক্রিয় দোকান",
+    "totalUsers": "মোট ইউজার",
+    "superusers": "সুপারইউজার",
+    "shopsByStatus": "স্ট্যাটাস অনুযায়ী দোকান"
+  },
+  "shops": {
+    "title": "প্রতিষ্ঠান",
+    "description": "নতুন দোকান পর্যালোচনা করুন এবং প্ল্যাটফর্মের প্রতিটি প্রতিষ্ঠান পরিচালনা করুন।",
+    "searchPlaceholder": "দোকান বা মালিকের নামে খুঁজুন",
+    "loadError": "দোকানের তালিকা লোড করা যায়নি।",
+    "emptyTitle": "কোনো দোকান পাওয়া যায়নি",
+    "emptyDescription": "অন্য সার্চ বা স্ট্যাটাস ফিল্টার চেষ্টা করুন।",
+    "colShop": "দোকান",
+    "colOwner": "মালিক",
+    "colSubmitted": "জমার তারিখ"
+  },
+  "users": {
+    "title": "ইউজার",
+    "description": "প্ল্যাটফর্মের সব অ্যাকাউন্ট।",
+    "searchPlaceholder": "নাম বা ফোন নম্বরে খুঁজুন",
+    "loadError": "ইউজারদের তালিকা লোড করা যায়নি।",
+    "emptyTitle": "কোনো ইউজার পাওয়া যায়নি",
+    "emptyDescription": "অন্য সার্চ চেষ্টা করুন।",
+    "colOrganizations": "প্রতিষ্ঠান",
+    "colLastLogin": "শেষ লগইন",
+    "deactivated": "নিষ্ক্রিয়"
+  },
+  "shopDetail": {
+    "loadError": "এই দোকানটি লোড করা যায়নি।",
+    "previouslyRejected": "আগে প্রত্যাখ্যাত: {{reason}}",
+    "owner": "মালিক",
+    "unknown": "অজানা",
+    "contact": "যোগাযোগ",
+    "documents": "জমা দেওয়া ডকুমেন্ট",
+    "noDocuments": "এখনো কোনো ডকুমেন্ট জমা দেওয়া হয়নি।",
+    "staff": "স্টাফ",
+    "noStaff": "এই দোকানে এখনো কোনো স্টাফ নেই।",
+    "reason": "কারণ (মালিককে দেখানো হবে)",
+    "confirmReject": "প্রত্যাখ্যান নিশ্চিত করুন",
+    "rejecting": "প্রত্যাখ্যান হচ্ছে…",
+    "approve": "অনুমোদন করুন",
+    "approving": "অনুমোদন হচ্ছে…",
+    "reject": "প্রত্যাখ্যান করুন",
+    "suspend": "স্থগিত করুন",
+    "suspending": "স্থগিত হচ্ছে…",
+    "reactivate": "পুনরায় সক্রিয় করুন",
+    "reactivating": "সক্রিয় হচ্ছে…",
+    "remove": "সরিয়ে ফেলুন",
+    "removing": "সরানো হচ্ছে…"
+  },
+  "userDetail": {
+    "loadError": "এই ইউজারকে লোড করা যায়নি।",
+    "lastLogin": "শেষ লগইন",
+    "joined": "যোগ দিয়েছেন",
+    "organizations": "প্রতিষ্ঠান",
+    "noOrganizations": "কোনো দোকানের সদস্য নন।",
+    "deactivate": "অ্যাকাউন্ট নিষ্ক্রিয় করুন",
+    "activate": "অ্যাকাউন্ট সক্রিয় করুন",
+    "deactivating": "নিষ্ক্রিয় হচ্ছে…",
+    "activating": "সক্রিয় হচ্ছে…"
+  },
+  "toast": {
+    "approveError": "দোকানটি অনুমোদন করা যায়নি",
+    "rejectError": "দোকানটি প্রত্যাখ্যান করা যায়নি",
+    "suspendError": "দোকানটি স্থগিত করা যায়নি",
+    "reactivateError": "দোকানটি পুনরায় সক্রিয় করা যায়নি",
+    "removeError": "দোকানটি সরানো যায়নি",
+    "activateError": "অ্যাকাউন্টটি সক্রিয় করা যায়নি",
+    "deactivateError": "অ্যাকাউন্টটি নিষ্ক্রিয় করা যায়নি"
+  }
+}

@@ -1,6 +1,7 @@
 import { EyeIcon, EyeOffIcon, WarningIcon } from '@components/ui/icons';
 import { cn } from '@lib/cn';
 import { type InputHTMLAttributes, type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface AuthInputProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -15,6 +16,7 @@ interface AuthInputProps extends InputHTMLAttributes<HTMLInputElement> {
  * silently fail credentials, and an optional inline error state.
  */
 export function AuthInput({ label, icon, type, className, error, ...props }: AuthInputProps) {
+  const { t } = useTranslation('auth');
   const [revealed, setRevealed] = useState(false);
   const isPassword = type === 'password';
 
@@ -49,7 +51,7 @@ export function AuthInput({ label, icon, type, className, error, ...props }: Aut
             type="button"
             onClick={() => setRevealed((value) => !value)}
             tabIndex={-1}
-            aria-label={revealed ? 'Hide password' : 'Show password'}
+            aria-label={revealed ? t('hidePassword') : t('showPassword')}
             className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-text-muted transition-colors hover:text-text-secondary"
           >
             {revealed ? <EyeOffIcon /> : <EyeIcon />}

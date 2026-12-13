@@ -32,63 +32,61 @@ import { cn } from '@lib/cn';
 import { formatCurrency, formatDateTime } from '@lib/format';
 import { useDebouncedValue } from '@lib/useDebouncedValue';
 import { useAuthStore } from '@stores/auth';
+import { type TFunction } from 'i18next';
 import { type FormEvent, type InputHTMLAttributes, type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const PAGE_SIZE = 10;
 /** Below this many characters, a search is too broad to be worth sending. */
 const MIN_SEARCH_LENGTH = 2;
 
-const ROLE_FILTER_OPTIONS: SelectOption<MembershipRole | 'all'>[] = [
-  { value: 'all', label: 'All roles' },
-  { value: 'owner', label: 'Owner' },
-  { value: 'manager', label: 'Manager' },
-  { value: 'salesman', label: 'Staff' },
+type TFn = TFunction;
+
+const roleFilterOptions = (t: TFn): SelectOption<MembershipRole | 'all'>[] => [
+  { value: 'all', label: t('allRoles') },
+  { value: 'owner', label: t('common:roles.owner') },
+  { value: 'manager', label: t('common:roles.manager') },
+  { value: 'salesman', label: t('common:roles.salesman') },
 ];
 
-const ROLE_COPY: Record<MembershipRole, { label: string; tone: StatusTone }> = {
-  owner: { label: 'Owner', tone: 'positive' },
-  manager: { label: 'Manager', tone: 'neutral' },
-  salesman: { label: 'Staff', tone: 'neutral' },
+const ROLE_TONE: Record<MembershipRole, StatusTone> = {
+  owner: 'positive',
+  manager: 'neutral',
+  salesman: 'neutral',
 };
 
-const STATUS_COPY: Record<Employee['status'], { label: string; tone: StatusTone }> = {
-  active: { label: 'Active', tone: 'positive' },
-  invited: { label: 'Invited', tone: 'neutral' },
-  removed: { label: 'Removed', tone: 'negative' },
-  resigned: { label: 'Resigned', tone: 'negative' },
+const STATUS_TONE: Record<Employee['status'], StatusTone> = {
+  active: 'positive',
+  invited: 'neutral',
+  removed: 'negative',
+  resigned: 'negative',
 };
 
-const ROLE_OPTIONS: { value: AddEmployeePayload['role']; label: string; description: string }[] = [
-  {
-    value: 'salesman',
-    label: 'Staff (salesman)',
-    description: 'Sells and records transactions',
-  },
-  { value: 'manager', label: 'Manager', description: 'Can also add staff and manage the shop' },
+const roleOptions = (
+  t: TFn,
+): { value: AddEmployeePayload['role']; label: string; description: string }[] => [
+  { value: 'salesman', label: t('roleStaff'), description: t('roleStaffDesc') },
+  { value: 'manager', label: t('common:roles.manager'), description: t('roleManagerDesc') },
 ];
 
 export function EmployeesPage() {
+  const { t } = useTranslation('employees');
   const activeShopUid = useAuthStore((state) => state.activeShopUid);
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader
-        title="Employees"
-        description="Everyone with access to your organization — owners, managers, and staff."
-      />
+      <PageHeader title={t('title')} description={t('description')} />
       {activeShopUid ? (
         <EmployeesSection shopUid={activeShopUid} />
       ) : (
-        <EmptySection
-          title="No active shop"
-          description="Select a shop from the switcher to manage its employees."
-        />
+        <EmptySection title={t('noShop.title')} description={t('noShop.description')} />
       )}
     </div>
   );
 }
 
 function EmployeesSection({ shopUid }: { shopUid: string }) {
+  const { t } = useTranslation('employees');
   const [showAddModal, setShowAddModal] = useState(false);
   const [addMode, setAddMode] = useState<AddMode>('invite');
   const [sharedLink, setSharedLink] = useState<InviteLinkData | null>(null);
@@ -115,7 +113,7 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
   const invites = useInvites(shopUid, canAddEmployees);
 
   if (isError) {
-    return <p className="text-sm text-rose-400">Unable to load this shop's employees.</p>;
+    return <p className="text-sm text-rose-400">{t('loadError')}</p>;
   }
 
   /** Whether the viewer may change this member's role or remove them. */
@@ -137,11 +135,11 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
               setPage(1);
             }}
             loading={isFetching && searchInput.trim() !== ''}
-            placeholder="Search by name or phone"
+            placeholder={t('searchPlaceholder')}
           />
           {searchInput.trim().length > 0 && searchInput.trim().length < MIN_SEARCH_LENGTH && (
             <p className="mt-1 text-xs text-text-faint">
-              Type at least {MIN_SEARCH_LENGTH} characters to search.
+              {t('common:typeToSearch', { count: MIN_SEARCH_LENGTH })}
             </p>
           )}
         </div>
@@ -155,13 +153,13 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
               setRoleFilter(value);
               setPage(1);
             }}
-            options={ROLE_FILTER_OPTIONS}
+            options={roleFilterOptions(t)}
           />
         </div>
 
         {canAddEmployees && (
           <Button variant="primary" size="lg" onClick={() => setShowAddModal(true)}>
-            Add employee
+            {t('addEmployee')}
           </Button>
         )}
       </div>
@@ -192,16 +190,14 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
       <Modal
         open={showAddModal}
         onClose={() => setShowAddModal(false)}
-        title="Add a manager or staff member"
+        title={t('addModal.title')}
         description={
-          addMode === 'invite'
-            ? 'Share a link — they set their own password. An existing account just confirms its password.'
-            : "If this phone number already has an account, it's attached to this shop as-is."
+          addMode === 'invite' ? t('addModal.inviteDescription') : t('addModal.directDescription')
         }
         size="xl"
       >
         <div className="mb-5 inline-flex rounded-lg border border-edge-strong bg-inset p-1 text-sm">
-          {ADD_MODES.map((mode) => (
+          {addModes(t).map((mode) => (
             <button
               key={mode.value}
               type="button"
@@ -238,10 +234,13 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
       <Modal
         open={sharedLink !== null}
         onClose={() => setSharedLink(null)}
-        title="Share the invite link"
+        title={t('shareModal.title')}
         description={
           sharedLink
-            ? `Send this to ${sharedLink.invite.name}. It works once and expires ${formatDateTime(sharedLink.invite.expires_at)}.`
+            ? t('shareModal.description', {
+                name: sharedLink.invite.name,
+                expires: formatDateTime(sharedLink.invite.expires_at),
+              })
             : undefined
         }
         size="md"
@@ -252,8 +251,10 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
       <Modal
         open={editingEmployee !== null}
         onClose={() => setEditingEmployee(null)}
-        title="Change role"
-        description={editingEmployee ? `Update ${editingEmployee.name}'s access level.` : undefined}
+        title={t('changeRole')}
+        description={
+          editingEmployee ? t('editModal.description', { name: editingEmployee.name }) : undefined
+        }
         size="sm"
       >
         {editingEmployee && (
@@ -269,10 +270,10 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
       <Modal
         open={removingEmployee !== null}
         onClose={() => setRemovingEmployee(null)}
-        title="Remove this member?"
+        title={t('removeModal.title')}
         description={
           removingEmployee
-            ? `${removingEmployee.name} will lose access to this shop immediately. This can't be undone from here.`
+            ? t('removeModal.description', { name: removingEmployee.name })
             : undefined
         }
         size="sm"
@@ -300,13 +301,9 @@ function EmployeesTable({
   onEditRole: (employee: Employee) => void;
   onRemove: (employee: Employee) => void;
 }) {
+  const { t } = useTranslation('employees');
   if (employees.length === 0) {
-    return (
-      <EmptySection
-        title="No employees found"
-        description="Try a different search or filter, or add a manager or staff member to get started."
-      />
-    );
+    return <EmptySection title={t('empty.title')} description={t('empty.description')} />;
   }
 
   return (
@@ -314,20 +311,18 @@ function EmployeesTable({
       <table className="w-full min-w-170 text-left text-sm">
         <thead>
           <tr className="border-b border-edge-strong text-xs text-text-muted">
-            <th className="px-4 py-3 font-medium">Name</th>
-            <th className="px-4 py-3 font-medium">Role</th>
-            <th className="px-4 py-3 font-medium">Status</th>
-            <th className="px-4 py-3 font-medium">Total sales</th>
-            <th className="px-4 py-3 font-medium">Last login</th>
+            <th className="px-4 py-3 font-medium">{t('common:name')}</th>
+            <th className="px-4 py-3 font-medium">{t('role')}</th>
+            <th className="px-4 py-3 font-medium">{t('common:status')}</th>
+            <th className="px-4 py-3 font-medium">{t('totalSales')}</th>
+            <th className="px-4 py-3 font-medium">{t('lastLogin')}</th>
             <th className="px-4 py-3 font-medium">
-              <span className="sr-only">Actions</span>
+              <span className="sr-only">{t('common:actions')}</span>
             </th>
           </tr>
         </thead>
         <tbody>
           {employees.map((employee) => {
-            const role = ROLE_COPY[employee.role];
-            const status = STATUS_COPY[employee.status];
             return (
               <tr key={employee.user_uid} className="border-b border-edge-strong last:border-0">
                 <td className="px-4 py-3">
@@ -342,10 +337,16 @@ function EmployeesTable({
                   </div>
                 </td>
                 <td className="px-4 py-3">
-                  <StatusPill label={role.label} tone={role.tone} />
+                  <StatusPill
+                    label={t(`common:roles.${employee.role}`)}
+                    tone={ROLE_TONE[employee.role]}
+                  />
                 </td>
                 <td className="px-4 py-3">
-                  <StatusPill label={status.label} tone={status.tone} />
+                  <StatusPill
+                    label={t(`status.${employee.status}`)}
+                    tone={STATUS_TONE[employee.status]}
+                  />
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
                   {formatCurrency(employee.total_sales)}
@@ -357,7 +358,7 @@ function EmployeesTable({
                   {canManage(employee) && (
                     <div className="flex justify-end gap-2">
                       <Button variant="secondary" size="sm" onClick={() => onEditRole(employee)}>
-                        Change role
+                        {t('changeRole')}
                       </Button>
                       <Button
                         variant="secondary"
@@ -365,7 +366,7 @@ function EmployeesTable({
                         className="text-rose-500 hover:text-rose-500"
                         onClick={() => onRemove(employee)}
                       >
-                        Remove
+                        {t('common:remove')}
                       </Button>
                     </div>
                   )}
@@ -388,6 +389,7 @@ function AddEmployeeForm({
   canAddManager: boolean;
   onAdded: () => void;
 }) {
+  const { t } = useTranslation('employees');
   const addEmployee = useAddEmployee();
   const fieldErrors = toFieldErrors(addEmployee.error);
 
@@ -397,9 +399,10 @@ function AddEmployeeForm({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [role, setRole] = useState<AddEmployeePayload['role']>('salesman');
 
-  const roleOptions = canAddManager
-    ? ROLE_OPTIONS
-    : ROLE_OPTIONS.filter((option) => option.value !== 'manager');
+  const allRoleOptions = roleOptions(t);
+  const availableRoleOptions = canAddManager
+    ? allRoleOptions
+    : allRoleOptions.filter((option) => option.value !== 'manager');
 
   // Only nag once the visitor has actually typed a confirmation — see
   // SignUpForm for the same rule on the registration form.
@@ -429,7 +432,7 @@ function AddEmployeeForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-text-muted">Full name</span>
+          <span className="text-sm font-medium text-text-muted">{t('fullName')}</span>
           <div
             className={cn(
               'flex items-start gap-2.5 rounded-lg border bg-inset px-3.5 py-3 focus-within:ring-4',
@@ -451,7 +454,7 @@ function AddEmployeeForm({
         </label>
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-text-muted">Phone</span>
+          <span className="text-sm font-medium text-text-muted">{t('common:phone')}</span>
           <div
             className={cn(
               'flex items-center gap-2.5 rounded-lg border bg-inset px-3.5 py-3 focus-within:ring-4',
@@ -475,17 +478,17 @@ function AddEmployeeForm({
       </div>
 
       <Select
-        label="Role"
+        label={t('role')}
         icon={<UsersIcon className="h-5 w-5" />}
         value={role}
         onChange={setRole}
-        options={roleOptions}
+        options={availableRoleOptions}
         error={fieldErrors.role}
       />
 
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-text-muted">Initial password</span>
+          <span className="text-sm font-medium text-text-muted">{t('initialPassword')}</span>
           <div
             className={cn(
               'flex items-center gap-2.5 rounded-lg border bg-inset px-3.5 py-3 focus-within:ring-4',
@@ -508,7 +511,7 @@ function AddEmployeeForm({
         </label>
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-text-muted">Confirm password</span>
+          <span className="text-sm font-medium text-text-muted">{t('confirmPassword')}</span>
           <div
             className={cn(
               'flex items-center gap-2.5 rounded-lg border bg-inset px-3.5 py-3 focus-within:ring-4',
@@ -528,7 +531,7 @@ function AddEmployeeForm({
             />
           </div>
           <FieldError
-            message={passwordsMismatch ? "Passwords don't match" : fieldErrors.confirm_password}
+            message={passwordsMismatch ? t('passwordMismatch') : fieldErrors.confirm_password}
           />
         </label>
       </div>
@@ -537,10 +540,10 @@ function AddEmployeeForm({
         type="submit"
         size="lg"
         isLoading={addEmployee.isPending}
-        loadingText="Adding…"
+        loadingText={t('adding')}
         className="mt-1 self-end"
       >
-        Add employee
+        {t('addEmployee')}
       </Button>
     </form>
   );
@@ -548,14 +551,14 @@ function AddEmployeeForm({
 
 type AddMode = 'invite' | 'direct';
 
-const ADD_MODES: { value: AddMode; label: string }[] = [
-  { value: 'invite', label: 'Invite by link' },
-  { value: 'direct', label: 'Set a password myself' },
+const addModes = (t: TFn): { value: AddMode; label: string }[] => [
+  { value: 'invite', label: t('addModal.modeInvite') },
+  { value: 'direct', label: t('addModal.modeDirect') },
 ];
 
-const INVITE_STATUS_COPY: Record<'pending' | 'expired', { label: string; tone: StatusTone }> = {
-  pending: { label: 'Waiting', tone: 'neutral' },
-  expired: { label: 'Expired', tone: 'negative' },
+const INVITE_STATUS_TONE: Record<'pending' | 'expired', StatusTone> = {
+  pending: 'neutral',
+  expired: 'negative',
 };
 
 function IconInput({
@@ -599,15 +602,17 @@ function InviteForm({
   canInviteManager: boolean;
   onCreated: (link: InviteLinkData) => void;
 }) {
+  const { t } = useTranslation('employees');
   const createInvite = useCreateInvite();
   const fieldErrors = toFieldErrors(createInvite.error);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<InviteRole>('salesman');
 
-  const roleOptions = canInviteManager
-    ? ROLE_OPTIONS
-    : ROLE_OPTIONS.filter((option) => option.value !== 'manager');
+  const allRoleOptions = roleOptions(t);
+  const availableRoleOptions = canInviteManager
+    ? allRoleOptions
+    : allRoleOptions.filter((option) => option.value !== 'manager');
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -629,7 +634,7 @@ function InviteForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <div className="grid gap-5 sm:grid-cols-2">
         <IconInput
-          label="Full name"
+          label={t('fullName')}
           icon={<UserIcon className="h-5 w-5" />}
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -637,7 +642,7 @@ function InviteForm({
           error={fieldErrors.name}
         />
         <IconInput
-          label="Phone"
+          label={t('common:phone')}
           icon={<PhoneIcon className="h-5 w-5" />}
           type="tel"
           value={phone}
@@ -648,21 +653,21 @@ function InviteForm({
         />
       </div>
       <Select
-        label="Role"
+        label={t('role')}
         icon={<UsersIcon className="h-5 w-5" />}
         value={role}
         onChange={setRole}
-        options={roleOptions}
+        options={availableRoleOptions}
         error={fieldErrors.role}
       />
       <Button
         type="submit"
         size="lg"
         isLoading={createInvite.isPending}
-        loadingText="Creating link…"
+        loadingText={t('creatingLink')}
         className="mt-1 self-end"
       >
-        Create invite link
+        {t('createInviteLink')}
       </Button>
     </form>
   );
@@ -676,8 +681,9 @@ function whatsAppUrl(phone: string, text: string): string {
 }
 
 function InviteLinkPanel({ link, onDone }: { link: InviteLinkData; onDone: () => void }) {
+  const { t } = useTranslation('employees');
   const [copied, setCopied] = useState(false);
-  const message = `You're invited to join our shop on Shopper. Open this link to set up your account: ${link.invite_url}`;
+  const message = t('whatsappMessage', { url: link.invite_url });
 
   const copy = async () => {
     try {
@@ -695,13 +701,10 @@ function InviteLinkPanel({ link, onDone }: { link: InviteLinkData; onDone: () =>
         readOnly
         value={link.invite_url}
         onFocus={(event) => event.currentTarget.select()}
-        aria-label="Invite link"
+        aria-label={t('inviteLink')}
         className="w-full rounded-lg border border-edge-strong bg-inset px-3.5 py-3 font-mono text-sm text-text-secondary outline-none focus:border-indigo-500"
       />
-      <p className="text-xs text-text-muted">
-        Anyone with this link can join as {link.invite.name}, so send it only to them. You won't see
-        it again — use “New link” in the pending list if it gets lost.
-      </p>
+      <p className="text-xs text-text-muted">{t('linkWarning', { name: link.invite.name })}</p>
       <div className="flex flex-wrap justify-end gap-2">
         <a
           href={whatsAppUrl(link.invite.phone, message)}
@@ -709,13 +712,13 @@ function InviteLinkPanel({ link, onDone }: { link: InviteLinkData; onDone: () =>
           rel="noreferrer"
           className="inline-flex items-center rounded-lg border border-edge-strong px-4 py-2.5 text-sm font-medium text-text-secondary hover:bg-elevated"
         >
-          Send on WhatsApp
+          {t('sendWhatsapp')}
         </a>
         <Button variant="secondary" size="lg" onClick={() => void copy()}>
-          {copied ? 'Copied' : 'Copy link'}
+          {copied ? t('common:copied') : t('copyLink')}
         </Button>
         <Button size="lg" onClick={onDone}>
-          Done
+          {t('done')}
         </Button>
       </div>
     </div>
@@ -733,20 +736,19 @@ function PendingInvites({
   canManageManagerInvites: boolean;
   onNewLink: (link: InviteLinkData) => void;
 }) {
+  const { t } = useTranslation('employees');
   const resend = useResendInvite();
   const cancel = useCancelInvite();
 
   return (
     <section className="rounded-2xl border border-edge-strong bg-card">
       <header className="border-b border-edge-strong px-4 py-3">
-        <h2 className="text-sm font-semibold text-text-primary">Pending invites</h2>
-        <p className="text-xs text-text-muted">
-          Waiting for these people to open their link and set a password.
-        </p>
+        <h2 className="text-sm font-semibold text-text-primary">{t('pending.title')}</h2>
+        <p className="text-xs text-text-muted">{t('pending.description')}</p>
       </header>
       <ul className="divide-y divide-edge-strong">
         {invites.map((invite) => {
-          const status = INVITE_STATUS_COPY[invite.status === 'expired' ? 'expired' : 'pending'];
+          const statusKey = invite.status === 'expired' ? 'expired' : 'pending';
           const canAct = invite.role !== 'manager' || canManageManagerInvites;
           const busy =
             (resend.isPending && resend.variables?.inviteUid === invite.uid) ||
@@ -756,13 +758,17 @@ function PendingInvites({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-text-secondary">{invite.name}</p>
                 <p className="truncate text-xs text-text-muted">
-                  {invite.phone} · {ROLE_COPY[invite.role].label} · invited by {invite.invited_by}
+                  {invite.phone} · {t(`common:roles.${invite.role}`)} ·{' '}
+                  {t('pending.invitedBy', { name: invite.invited_by })}
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <StatusPill label={status.label} tone={status.tone} />
+                <StatusPill
+                  label={t(`pending.status.${statusKey}`)}
+                  tone={INVITE_STATUS_TONE[statusKey]}
+                />
                 <span className="text-xs whitespace-nowrap text-text-muted">
-                  {invite.status === 'expired' ? 'Expired' : 'Expires'}{' '}
+                  {invite.status === 'expired' ? t('pending.expired') : t('pending.expires')}{' '}
                   {formatDateTime(invite.expires_at)}
                 </span>
               </div>
@@ -779,7 +785,7 @@ function PendingInvites({
                       )
                     }
                   >
-                    New link
+                    {t('pending.newLink')}
                   </Button>
                   <Button
                     variant="danger"
@@ -787,7 +793,7 @@ function PendingInvites({
                     disabled={busy}
                     onClick={() => cancel.mutate({ shopUid, inviteUid: invite.uid })}
                   >
-                    Cancel
+                    {t('common:cancel')}
                   </Button>
                 </div>
               )}
@@ -798,11 +804,6 @@ function PendingInvites({
     </section>
   );
 }
-
-const EDIT_ROLE_OPTIONS: { value: 'manager' | 'salesman'; label: string; description: string }[] = [
-  { value: 'salesman', label: 'Staff (salesman)', description: 'Sells and records transactions' },
-  { value: 'manager', label: 'Manager', description: 'Can also add staff and manage the shop' },
-];
 
 function EditRoleForm({
   shopUid,
@@ -815,14 +816,16 @@ function EditRoleForm({
   canAssignManager: boolean;
   onDone: () => void;
 }) {
+  const { t } = useTranslation('employees');
   const updateRole = useUpdateMemberRole();
   const [role, setRole] = useState<'manager' | 'salesman'>(
     employee.role === 'manager' ? 'manager' : 'salesman',
   );
 
-  const roleOptions = canAssignManager
-    ? EDIT_ROLE_OPTIONS
-    : EDIT_ROLE_OPTIONS.filter((option) => option.value !== 'manager');
+  const allRoleOptions = roleOptions(t);
+  const availableRoleOptions = canAssignManager
+    ? allRoleOptions
+    : allRoleOptions.filter((option) => option.value !== 'manager');
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -835,24 +838,24 @@ function EditRoleForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <Select
-        label="Role"
+        label={t('role')}
         icon={<UsersIcon className="h-5 w-5" />}
         value={role}
         onChange={setRole}
-        options={roleOptions}
+        options={availableRoleOptions}
       />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" size="lg" onClick={onDone}>
-          Cancel
+          {t('common:cancel')}
         </Button>
         <Button
           type="submit"
           size="lg"
           isLoading={updateRole.isPending}
-          loadingText="Saving…"
+          loadingText={t('common:saving')}
           disabled={role === employee.role}
         >
-          Save
+          {t('common:save')}
         </Button>
       </div>
     </form>
@@ -868,6 +871,7 @@ function RemoveMemberConfirm({
   employee: Employee;
   onDone: () => void;
 }) {
+  const { t } = useTranslation('employees');
   const removeMember = useRemoveMember();
 
   const handleRemove = () => {
@@ -880,16 +884,16 @@ function RemoveMemberConfirm({
   return (
     <div className="flex justify-end gap-2">
       <Button variant="secondary" size="lg" onClick={onDone}>
-        Cancel
+        {t('common:cancel')}
       </Button>
       <Button
         variant="danger"
         size="lg"
         isLoading={removeMember.isPending}
-        loadingText="Removing…"
+        loadingText={t('removing')}
         onClick={handleRemove}
       >
-        Remove
+        {t('common:remove')}
       </Button>
     </div>
   );

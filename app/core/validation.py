@@ -16,7 +16,7 @@ def reject_explicit_null(model: BaseModel, *fields: str) -> None:
     """
     for field in fields:
         if field in model.model_fields_set and getattr(model, field) is None:
-            raise ValueError(f"{field} can't be empty")
+            raise ValueError("This field can't be empty")
 
 
 def blank_to_none(value: Any) -> Any:

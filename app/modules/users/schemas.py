@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.i18n import Language
 from app.db.enums import MembershipRole, ShopStatus
 
 if TYPE_CHECKING:
@@ -47,6 +48,7 @@ class UserPublic(BaseModel):
     is_superuser: bool
     is_active: bool
     must_change_password: bool
+    language: Language = "en"
     active_shop: ShopPublic | None = None
     last_login_at: datetime | None
     created_at: datetime
@@ -140,3 +142,9 @@ class MyShopsResponse(BaseModel):
 
     shops: list[MyShop]
     active_shop_uid: UUID | None
+
+
+class LanguageRequest(BaseModel):
+    """Body of `PATCH /api/users/me/language`."""
+
+    language: Language

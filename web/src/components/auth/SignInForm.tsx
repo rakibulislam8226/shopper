@@ -5,10 +5,12 @@ import { LockIcon, PhoneIcon } from '@components/ui/icons';
 import { isSafeRedirect } from '@lib/session';
 import { startSession } from '@lib/session';
 import { type FormEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 /** The sign-in half of `AuthCard`. */
 export function SignInForm() {
+  const { t } = useTranslation('auth');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const login = useLogin();
@@ -37,12 +39,14 @@ export function SignInForm() {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-text-primary">Welcome back</h1>
-        <p className="mt-1 text-sm text-text-muted">Sign in to your account</p>
+        <h1 className="text-xl font-semibold tracking-tight text-text-primary">
+          {t('signIn.title')}
+        </h1>
+        <p className="mt-1 text-sm text-text-muted">{t('signIn.subtitle')}</p>
       </div>
 
       <AuthInput
-        label="Phone number"
+        label={t('fields.phone')}
         icon={<PhoneIcon />}
         type="tel"
         name="phone"
@@ -50,12 +54,12 @@ export function SignInForm() {
         onChange={(event) => setPhone(event.target.value)}
         required
         autoComplete="tel"
-        placeholder="01XXXXXXXXX"
+        placeholder={t('placeholders.phone')}
       />
 
       <div>
         <AuthInput
-          label="Password"
+          label={t('fields.password')}
           icon={<LockIcon />}
           type="password"
           name="password"
@@ -69,7 +73,7 @@ export function SignInForm() {
           to="/forgot-password"
           className="mt-1.5 inline-block text-xs font-medium text-text-muted hover:text-indigo-400"
         >
-          Forgot password?
+          {t('signIn.forgot')}
         </Link>
       </div>
 
@@ -78,16 +82,16 @@ export function SignInForm() {
         size="lg"
         fullWidth
         isLoading={login.isPending}
-        loadingText="Signing in…"
+        loadingText={t('signIn.submitting')}
         className="mt-1 shadow-lg shadow-indigo-500/25 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-500/30"
       >
-        Sign in
+        {t('signIn.submit')}
       </Button>
 
       <p className="text-center text-xs text-text-muted md:hidden">
-        Don&apos;t have a shop yet?{' '}
+        {t('signIn.noShop')}{' '}
         <Link to="/signup" className="font-medium text-indigo-400 hover:text-indigo-300">
-          Create one
+          {t('signIn.createOne')}
         </Link>
       </p>
     </form>

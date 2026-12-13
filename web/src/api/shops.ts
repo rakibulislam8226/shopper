@@ -2,6 +2,8 @@ import { type AuthUser, type TokenPair } from '@api/auth';
 import { axios } from '@plugins/axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import i18n from '@/i18n';
+
 import { type ApiResponse } from './types';
 
 /** Mirrors `ShopPublic` in `app/modules/shops/schemas.py`. */
@@ -79,7 +81,7 @@ export function useRegisterShop() {
       if (payload.otherDocument) form.append('other_document', payload.otherDocument);
 
       const response = await axios.post<ApiResponse<RegisterShopData>>('/shops/register', form, {
-        toast: { error: 'Unable to register shop' },
+        toast: { error: i18n.t('auth:toast.registerShopFailed') },
       });
       return response.data;
     },
@@ -110,7 +112,7 @@ export function useUploadShopDocument() {
       const response = await axios.post<ApiResponse<ShopDocument>>(
         `/shops/${shopUid}/documents`,
         form,
-        { toast: { error: 'Unable to upload document' } },
+        { toast: { error: i18n.t('auth:toast.uploadDocumentFailed') } },
       );
       return response.data;
     },
@@ -164,7 +166,7 @@ export function useUpdateShop() {
   return useMutation({
     mutationFn: async ({ shopUid, ...fields }: UpdateShopPayload) => {
       const response = await axios.patch<ApiResponse<Shop>>(`/shops/${shopUid}`, fields, {
-        toast: { error: 'Unable to update shop' },
+        toast: { error: i18n.t('auth:toast.updateShopFailed') },
       });
       return response.data;
     },
@@ -189,7 +191,7 @@ export function useUploadShopLogo() {
       form.append('file', file);
 
       const response = await axios.post<ApiResponse<Shop>>(`/shops/${shopUid}/logo`, form, {
-        toast: { error: 'Unable to update logo' },
+        toast: { error: i18n.t('auth:toast.updateLogoFailed') },
       });
       return response.data;
     },

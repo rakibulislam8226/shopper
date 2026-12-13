@@ -2,10 +2,14 @@ import { useMyShops } from '@api/auth';
 import { BrandLogo } from '@components/layout/BrandLogo';
 import { ChevronDownIcon } from '@components/ui/icons';
 import { cn } from '@lib/cn';
+import { changeLanguage, useLanguage } from '@lib/language';
 import { signOut } from '@lib/session';
 import { useAuthStore } from '@stores/auth';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+
+import { LANGUAGES } from '@/i18n';
 
 import { NAV_SECTIONS, type NavItem } from './navigation';
 import { ShopSwitcher } from './ShopSwitcher';
@@ -64,6 +68,7 @@ export function Sidebar({
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
+  const { t } = useTranslation('nav');
   const navigate = useNavigate();
   const location = useLocation();
   const name = useAuthStore((state) => state.name);
@@ -129,7 +134,7 @@ export function Sidebar({
               <div className="mx-2 mb-2 border-t border-edge" aria-hidden="true" />
             ) : (
               <p className="mb-2 px-3 text-[11px] font-semibold tracking-[0.08em] text-text-muted uppercase">
-                {section.heading}
+                {t(section.heading)}
               </p>
             )}
 
@@ -178,6 +183,9 @@ function AccountMenu({
   collapsed: boolean;
   onSignOut: () => void;
 }) {
+  const { t } = useTranslation('nav');
+  const language = useLanguage();
+  const otherLanguage = LANGUAGES.find((option) => option.value !== language) ?? LANGUAGES[0];
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -208,7 +216,7 @@ function AccountMenu({
       {open && (
         <div
           role="menu"
-          aria-label="Account"
+          aria-label={t('account.label')}
           className={cn(
             'absolute z-50 w-56 overflow-hidden rounded-xl border border-edge-strong bg-elevated p-1 shadow-xl shadow-black/20',
             collapsed
@@ -219,6 +227,29 @@ function AccountMenu({
           <div className="mb-1 border-b border-edge px-2.5 pt-1.5 pb-2.5">
             <p className="truncate text-sm font-medium text-text-primary">{name}</p>
           </div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              if (otherLanguage) changeLanguage(otherLanguage.value);
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-text-secondary transition-colors hover:bg-panel hover:text-text-primary focus-visible:bg-panel focus-visible:outline-none"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4 shrink-0"
+              aria-hidden="true"
+            >
+              <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+            </svg>
+            {otherLanguage?.label}
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -240,7 +271,7 @@ function AccountMenu({
             >
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
             </svg>
-            Log out
+            {t('account.logOut')}
           </button>
         </div>
       )}
@@ -251,7 +282,7 @@ function AccountMenu({
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={collapsed ? `Account: ${name}` : undefined}
+        aria-label={collapsed ? t('account.labelWithName', { name }) : undefined}
         title={collapsed ? name : undefined}
         className={cn(
           'flex w-full items-center rounded-lg transition-colors hover:bg-panel focus-visible:ring-2 focus-visible:ring-brand-ring focus-visible:outline-none',
@@ -295,6 +326,7 @@ function NavLeaf({
   onNavigate?: () => void;
   indented?: boolean;
 }) {
+  const { t } = useTranslation('nav');
   if (!item.path) return null; // A leaf without a path is a data error, not renderable.
 
   return (
@@ -304,17 +336,17 @@ function NavLeaf({
         end={item.path === '/dashboard'}
         onClick={onNavigate}
         className={linkClasses}
-        title={collapsed ? item.label : undefined}
+        title={collapsed ? t(item.label) : undefined}
       >
         <span className={indented && !collapsed ? 'ml-7' : undefined}>
           <NavIcon>{item.icon}</NavIcon>
         </span>
         {collapsed ? (
           // The icon alone is not an accessible name.
-          <span className="sr-only">{item.label}</span>
+          <span className="sr-only">{t(item.label)}</span>
         ) : (
           <>
-            <span className="flex-1">{item.label}</span>
+            <span className="flex-1">{t(item.label)}</span>
             {item.badge ? (
               <span className="rounded-full bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-text-muted">
                 {item.badge}
@@ -347,6 +379,7 @@ function NavParent({
   linkClasses: LinkClasses;
   onNavigate?: () => void;
 }) {
+  const { t } = useTranslation('nav');
   const children = item.children ?? [];
 
   if (collapsed) {
@@ -371,7 +404,7 @@ function NavParent({
         className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-nav text-text-muted transition-colors duration-150 hover:bg-panel hover:text-text-secondary"
       >
         <NavIcon>{item.icon}</NavIcon>
-        <span className="flex-1 text-left">{item.label}</span>
+        <span className="flex-1 text-left">{t(item.label)}</span>
         <ChevronDownIcon
           className={cn(
             'h-3.5 w-3.5 shrink-0 transition-transform duration-200',

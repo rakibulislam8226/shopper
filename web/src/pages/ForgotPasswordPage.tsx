@@ -5,41 +5,12 @@ import { Button } from '@components/ui/Button';
 import { CheckIcon, LockIcon, PhoneIcon } from '@components/ui/icons';
 import { toFieldErrors } from '@lib/apiErrors';
 import { type FormEvent, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 
 import forgotPasswordShopImage from '@/assets/forgot-pass-shop.jpeg';
 
 type Step = 'phone' | 'otp' | 'password' | 'done';
-
-const STEP_COPY: Record<
-  Step,
-  { formTitle: string; formSubtitle: string; panelTitle: string; panelBody: string }
-> = {
-  phone: {
-    formTitle: 'Reset your password',
-    formSubtitle: 'Enter the phone number on your account',
-    panelTitle: 'Forgot your password?',
-    panelBody: "No problem — we'll send a verification code to get you back into your shop.",
-  },
-  otp: {
-    formTitle: 'Check your phone',
-    formSubtitle: 'Enter the code we sent you',
-    panelTitle: 'Almost there',
-    panelBody: 'The code only takes a couple of minutes to arrive — and to expire, so be quick.',
-  },
-  password: {
-    formTitle: 'Set a new password',
-    formSubtitle: 'Choose something you haven’t used before',
-    panelTitle: 'One last step',
-    panelBody: 'A strong, fresh password keeps your shop and your customers safe.',
-  },
-  done: {
-    formTitle: 'Password reset',
-    formSubtitle: 'You can now sign in with your new password',
-    panelTitle: 'All set',
-    panelBody: 'Your account is secured with your new password. Welcome back.',
-  },
-};
 
 /**
  * Phone → OTP → new password, three steps in one page, sharing the same
@@ -50,6 +21,7 @@ const STEP_COPY: Record<
  * replayed against a different phone number client-side.
  */
 export function ForgotPasswordPage() {
+  const { t } = useTranslation('auth');
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>('phone');
   const [phone, setPhone] = useState('');
@@ -96,7 +68,10 @@ export function ForgotPasswordPage() {
     );
   };
 
-  const { formTitle, formSubtitle, panelTitle, panelBody } = STEP_COPY[step];
+  const formTitle = t(`forgot.steps.${step}.formTitle`);
+  const formSubtitle = t(`forgot.steps.${step}.formSubtitle`);
+  const panelTitle = t(`forgot.steps.${step}.panelTitle`);
+  const panelBody = t(`forgot.steps.${step}.panelBody`);
 
   return (
     <SplitAuthCard
@@ -112,7 +87,7 @@ export function ForgotPasswordPage() {
       {step === 'phone' && (
         <form onSubmit={handleRequestOtp} className="mt-5 flex flex-col gap-4">
           <AuthInput
-            label="Phone number"
+            label={t('fields.phone')}
             icon={<PhoneIcon />}
             type="tel"
             value={phone}
@@ -120,7 +95,7 @@ export function ForgotPasswordPage() {
             required
             autoComplete="tel"
             autoFocus
-            placeholder="01XXXXXXXXX"
+            placeholder={t('placeholders.phone')}
             error={phoneFieldErrors.phone}
           />
 
@@ -129,17 +104,17 @@ export function ForgotPasswordPage() {
             size="lg"
             fullWidth
             isLoading={forgotPassword.isPending}
-            loadingText="Sending code…"
+            loadingText={t('forgot.sendingCode')}
             className="mt-1 shadow-lg shadow-indigo-500/25 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-500/30"
           >
-            Send code
+            {t('forgot.sendCode')}
           </Button>
 
           <Link
             to="/login"
             className="text-center text-xs font-medium text-text-muted hover:text-indigo-400"
           >
-            Back to sign in
+            {t('forgot.backToSignIn')}
           </Link>
         </form>
       )}
@@ -147,12 +122,16 @@ export function ForgotPasswordPage() {
       {step === 'otp' && (
         <form onSubmit={handleVerifyOtp} className="mt-5 flex flex-col gap-4">
           <p className="text-sm leading-relaxed text-text-muted">
-            We sent a code to <span className="text-text-secondary">{phone}</span>. It expires in a
-            couple of minutes.
+            <Trans
+              t={t}
+              i18nKey="forgot.sentTo"
+              values={{ phone }}
+              components={{ phone: <span className="text-text-secondary" /> }}
+            />
           </p>
 
           <AuthInput
-            label="Verification code"
+            label={t('fields.verificationCode')}
             icon={<LockIcon />}
             type="text"
             inputMode="numeric"
@@ -169,10 +148,10 @@ export function ForgotPasswordPage() {
             size="lg"
             fullWidth
             isLoading={verifyOtp.isPending}
-            loadingText="Verifying…"
+            loadingText={t('forgot.verifying')}
             className="mt-1 shadow-lg shadow-indigo-500/25 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-500/30"
           >
-            Verify code
+            {t('forgot.verifyCode')}
           </Button>
 
           <div className="flex items-center justify-between text-xs">
@@ -181,7 +160,7 @@ export function ForgotPasswordPage() {
               onClick={() => setStep('phone')}
               className="font-medium text-text-muted hover:text-text-secondary"
             >
-              Change number
+              {t('forgot.changeNumber')}
             </button>
             <button
               type="button"
@@ -189,7 +168,7 @@ export function ForgotPasswordPage() {
               disabled={forgotPassword.isPending}
               className="font-medium text-indigo-400 hover:text-indigo-300 disabled:opacity-60"
             >
-              {forgotPassword.isPending ? 'Resending…' : 'Resend code'}
+              {forgotPassword.isPending ? t('forgot.resending') : t('forgot.resendCode')}
             </button>
           </div>
         </form>
@@ -198,7 +177,7 @@ export function ForgotPasswordPage() {
       {step === 'password' && (
         <form onSubmit={handleResetPassword} className="mt-5 flex flex-col gap-4">
           <AuthInput
-            label="New password"
+            label={t('fields.newPassword')}
             icon={<LockIcon />}
             type="password"
             value={newPassword}
@@ -207,11 +186,11 @@ export function ForgotPasswordPage() {
             minLength={8}
             autoComplete="new-password"
             autoFocus
-            placeholder="At least 8 characters"
+            placeholder={t('placeholders.minChars')}
           />
 
           <AuthInput
-            label="Confirm new password"
+            label={t('fields.confirmNewPassword')}
             icon={<LockIcon />}
             type="password"
             value={confirmPassword}
@@ -219,8 +198,8 @@ export function ForgotPasswordPage() {
             required
             minLength={8}
             autoComplete="new-password"
-            placeholder="Type it once more"
-            error={passwordsMismatch ? "Passwords don't match" : undefined}
+            placeholder={t('placeholders.typeAgain')}
+            error={passwordsMismatch ? t('passwordsMismatch') : undefined}
           />
 
           <Button
@@ -228,10 +207,10 @@ export function ForgotPasswordPage() {
             size="lg"
             fullWidth
             isLoading={resetPassword.isPending}
-            loadingText="Resetting…"
+            loadingText={t('forgot.resetting')}
             className="mt-1 shadow-lg shadow-indigo-500/25 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-500/30"
           >
-            Reset password
+            {t('forgot.resetPassword')}
           </Button>
         </form>
       )}
@@ -241,9 +220,7 @@ export function ForgotPasswordPage() {
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20">
             <CheckIcon className="h-5 w-5" />
           </span>
-          <p className="text-sm leading-relaxed text-text-muted">
-            Your password has been reset. Sign in with your new password to continue.
-          </p>
+          <p className="text-sm leading-relaxed text-text-muted">{t('forgot.doneBody')}</p>
           <Button
             type="button"
             size="lg"
@@ -251,7 +228,7 @@ export function ForgotPasswordPage() {
             onClick={() => void navigate('/login', { replace: true })}
             className="shadow-lg shadow-indigo-500/25 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-500/30"
           >
-            Back to sign in
+            {t('forgot.backToSignIn')}
           </Button>
         </div>
       )}

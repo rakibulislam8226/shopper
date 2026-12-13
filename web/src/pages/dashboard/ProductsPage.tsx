@@ -30,37 +30,32 @@ import { toFieldErrors } from '@lib/apiErrors';
 import { formatCurrency, formatDate } from '@lib/format';
 import { useDebouncedValue } from '@lib/useDebouncedValue';
 import { useAuthStore } from '@stores/auth';
+import type { TFunction } from 'i18next';
 import { type FormEvent, Fragment, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const PAGE_SIZE = 10;
 const MIN_SEARCH_LENGTH = 2;
 const NO_CATEGORY = 'none';
 
-const STATUS_FILTER_OPTIONS: SelectOption<'active' | 'inactive' | 'all'>[] = [
-  { value: 'active', label: 'Active' },
-  { value: 'inactive', label: 'Inactive' },
-  { value: 'all', label: 'All' },
-];
-
 export function ProductsPage() {
+  const { t } = useTranslation('products');
   const activeShopUid = useAuthStore((state) => state.activeShopUid);
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Products" description="The catalogue for your organization." />
+      <PageHeader title={t('title')} description={t('description')} />
       {activeShopUid ? (
         <ProductsSection shopUid={activeShopUid} />
       ) : (
-        <EmptySection
-          title="No active shop"
-          description="Select a shop from the switcher to manage its products."
-        />
+        <EmptySection title={t('noShop.title')} description={t('noShop.description')} />
       )}
     </div>
   );
 }
 
 function ProductsSection({ shopUid }: { shopUid: string }) {
+  const { t } = useTranslation('products');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [searchInput, setSearchInput] = useState('');
@@ -83,8 +78,14 @@ function ProductsSection({ shopUid }: { shopUid: string }) {
 
   const canManage = data?.viewer_role === 'owner' || data?.viewer_role === 'manager';
 
+  const statusFilterOptions: SelectOption<'active' | 'inactive' | 'all'>[] = [
+    { value: 'active', label: t('common:active') },
+    { value: 'inactive', label: t('common:inactive') },
+    { value: 'all', label: t('common:all') },
+  ];
+
   const categoryOptions: SelectOption<string>[] = [
-    { value: 'all', label: 'All categories' },
+    { value: 'all', label: t('allCategories') },
     ...(categories.data ?? []).map((category) => ({ value: category.uid, label: category.name })),
   ];
 
@@ -99,7 +100,7 @@ function ProductsSection({ shopUid }: { shopUid: string }) {
               setPage(1);
             }}
             loading={isFetching && searchInput.trim() !== ''}
-            placeholder="Search by name or SKU"
+            placeholder={t('searchPlaceholder')}
           />
         </div>
 
@@ -123,19 +124,19 @@ function ProductsSection({ shopUid }: { shopUid: string }) {
               setStatusFilter(value);
               setPage(1);
             }}
-            options={STATUS_FILTER_OPTIONS}
+            options={statusFilterOptions}
           />
         </div>
 
         {canManage && (
           <Button variant="primary" size="lg" onClick={() => setShowAddModal(true)}>
-            Add product
+            {t('addProduct')}
           </Button>
         )}
       </div>
 
       {isError ? (
-        <p className="text-sm text-rose-400">Unable to load products.</p>
+        <p className="text-sm text-rose-400">{t('loadError')}</p>
       ) : isLoading && !data ? (
         <TableSkeleton />
       ) : (
@@ -156,7 +157,7 @@ function ProductsSection({ shopUid }: { shopUid: string }) {
       <Modal
         open={showAddModal}
         onClose={() => setShowAddModal(false)}
-        title="Add a product"
+        title={t('addModalTitle')}
         size="xl"
       >
         <ProductForm shopUid={shopUid} onDone={() => setShowAddModal(false)} />
@@ -165,7 +166,7 @@ function ProductsSection({ shopUid }: { shopUid: string }) {
       <Modal
         open={editingProduct !== null}
         onClose={() => setEditingProduct(null)}
-        title="Edit product"
+        title={t('editModalTitle')}
         size="xl"
       >
         {editingProduct && (
@@ -193,15 +194,11 @@ function ProductsTable({
   onEdit: (product: Product) => void;
   onToggleActive: (product: Product) => void;
 }) {
+  const { t } = useTranslation('products');
   const [expanded, setExpanded] = useState<string | null>(null);
 
   if (products.length === 0) {
-    return (
-      <EmptySection
-        title="No products found"
-        description="Try a different search or filter, or add a product to get started."
-      />
-    );
+    return <EmptySection title={t('empty.title')} description={t('empty.description')} />;
   }
 
   const columns = canManage ? 6 : 5;
@@ -211,14 +208,14 @@ function ProductsTable({
       <table className="w-full min-w-170 text-left text-sm">
         <thead>
           <tr className="border-b border-edge-strong text-xs text-text-muted">
-            <th className="px-4 py-3 font-medium">Product</th>
-            <th className="px-4 py-3 font-medium">Category</th>
-            <th className="px-4 py-3 font-medium">Stock</th>
-            <th className="px-4 py-3 font-medium">Min. price</th>
-            <th className="px-4 py-3 font-medium">Status</th>
+            <th className="px-4 py-3 font-medium">{t('columns.product')}</th>
+            <th className="px-4 py-3 font-medium">{t('columns.category')}</th>
+            <th className="px-4 py-3 font-medium">{t('columns.stock')}</th>
+            <th className="px-4 py-3 font-medium">{t('columns.minPrice')}</th>
+            <th className="px-4 py-3 font-medium">{t('common:status')}</th>
             {canManage && (
               <th className="px-4 py-3 font-medium">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t('common:actions')}</span>
               </th>
             )}
           </tr>
@@ -245,9 +242,9 @@ function ProductsTable({
                 <td className="px-4 py-3 text-text-secondary">{product.category?.name ?? '—'}</td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <p className="font-medium text-text-secondary">
-                    {product.stock.current} {product.unit} in stock
+                    {t('inStock', { quantity: product.stock.current, unit: product.unit })}
                   </p>
-                  <p className="text-xs text-text-muted">{stockHistory(product.stock)}</p>
+                  <p className="text-xs text-text-muted">{stockHistory(product.stock, t)}</p>
                   {product.stock.purchased > 0 && (
                     <button
                       type="button"
@@ -255,7 +252,7 @@ function ProductsTable({
                       onClick={() => setExpanded(expanded === product.uid ? null : product.uid)}
                       className="mt-1 text-xs font-medium text-brand-text hover:underline"
                     >
-                      {expanded === product.uid ? 'Hide batches' : 'View batches'}
+                      {expanded === product.uid ? t('hideBatches') : t('viewBatches')}
                     </button>
                   )}
                 </td>
@@ -264,7 +261,7 @@ function ProductsTable({
                 </td>
                 <td className="px-4 py-3">
                   <StatusPill
-                    label={product.is_active ? 'Active' : 'Inactive'}
+                    label={product.is_active ? t('common:active') : t('common:inactive')}
                     tone={product.is_active ? 'positive' : 'negative'}
                   />
                 </td>
@@ -272,7 +269,7 @@ function ProductsTable({
                   <td className="px-4 py-3 whitespace-nowrap text-right">
                     <div className="flex justify-end gap-2">
                       <Button variant="secondary" size="sm" onClick={() => onEdit(product)}>
-                        Edit
+                        {t('common:edit')}
                       </Button>
                       <Button
                         variant="secondary"
@@ -282,7 +279,7 @@ function ProductsTable({
                         size="sm"
                         onClick={() => onToggleActive(product)}
                       >
-                        {product.is_active ? 'Deactivate' : 'Activate'}
+                        {product.is_active ? t('deactivate') : t('activate')}
                       </Button>
                     </div>
                   </td>
@@ -304,6 +301,7 @@ function ProductsTable({
 }
 
 function ProductBatches({ shopUid, product }: { shopUid: string; product: Product }) {
+  const { t } = useTranslation('products');
   const { data, isLoading, isError } = useInventoryBatches(shopUid, {
     productUid: product.uid,
     status: 'all',
@@ -318,8 +316,9 @@ function ProductBatches({ shopUid, product }: { shopUid: string; product: Produc
       </div>
     );
   }
-  if (isError || !data) return <p className="text-xs text-text-muted">Could not load batches.</p>;
-  if (data.batches.length === 0) return <p className="text-xs text-text-muted">No batches yet.</p>;
+  if (isError || !data) return <p className="text-xs text-text-muted">{t('batches.loadError')}</p>;
+  if (data.batches.length === 0)
+    return <p className="text-xs text-text-muted">{t('batches.none')}</p>;
 
   const showCost = data.batches.some((batch) => batch.unit_cost !== null);
 
@@ -328,12 +327,12 @@ function ProductBatches({ shopUid, product }: { shopUid: string; product: Produc
       <table className="w-full text-left text-xs">
         <thead>
           <tr className="text-text-muted">
-            <th className="py-1.5 pr-4 font-medium">Bought</th>
-            <th className="py-1.5 pr-4 font-medium">Received</th>
-            <th className="py-1.5 pr-4 font-medium">Left</th>
-            {showCost && <th className="py-1.5 pr-4 font-medium">Cost / unit</th>}
-            <th className="py-1.5 pr-4 font-medium">Min. price</th>
-            <th className="py-1.5 font-medium">Supplier</th>
+            <th className="py-1.5 pr-4 font-medium">{t('batches.bought')}</th>
+            <th className="py-1.5 pr-4 font-medium">{t('batches.received')}</th>
+            <th className="py-1.5 pr-4 font-medium">{t('batches.left')}</th>
+            {showCost && <th className="py-1.5 pr-4 font-medium">{t('batches.costPerUnit')}</th>}
+            <th className="py-1.5 pr-4 font-medium">{t('columns.minPrice')}</th>
+            <th className="py-1.5 font-medium">{t('batches.supplier')}</th>
           </tr>
         </thead>
         <tbody className="text-text-secondary">
@@ -345,7 +344,7 @@ function ProductBatches({ shopUid, product }: { shopUid: string; product: Produc
               </td>
               <td className="py-1.5 pr-4">
                 {batch.remaining_quantity === 0
-                  ? 'Sold out'
+                  ? t('batches.soldOut')
                   : `${batch.remaining_quantity} ${product.unit}`}
               </td>
               {showCost && (
@@ -365,8 +364,7 @@ function ProductBatches({ shopUid, product }: { shopUid: string; product: Produc
       </table>
       {data.meta.total > data.batches.length && (
         <p className="mt-2 text-xs text-text-muted">
-          Showing the latest {data.batches.length} of {data.meta.total} batches. See Inventory for
-          all.
+          {t('batches.showingLatest', { shown: data.batches.length, total: data.meta.total })}
         </p>
       )}
     </div>
@@ -382,6 +380,7 @@ function ProductForm({
   product?: Product;
   onDone: () => void;
 }) {
+  const { t } = useTranslation('products');
   const categories = useCategories(shopUid);
   const createCategory = useCreateCategory();
   const createProduct = useCreateProduct();
@@ -400,7 +399,7 @@ function ProductForm({
   const [categoryUid, setCategoryUid] = useState(product?.category?.uid ?? NO_CATEGORY);
 
   const categoryOptions = [
-    { value: NO_CATEGORY, label: 'No category' },
+    { value: NO_CATEGORY, label: t('form.noCategory') },
     ...(categories.data ?? []).map((category) => ({ value: category.uid, label: category.name })),
   ];
 
@@ -449,11 +448,8 @@ function ProductForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
-          <FieldLabel
-            required
-            hint="The product's display name, shown throughout the dashboard and on receipts."
-          >
-            Name
+          <FieldLabel required hint={t('form.nameHint')}>
+            {t('common:name')}
           </FieldLabel>
           <input
             type="text"
@@ -466,9 +462,7 @@ function ProductForm({
         </label>
 
         <label className="flex flex-col gap-1.5">
-          <FieldLabel hint="A unique code for this product, if you track one. Leave blank if you don't use SKUs.">
-            SKU
-          </FieldLabel>
+          <FieldLabel hint={t('form.skuHint')}>{t('form.sku')}</FieldLabel>
           <input
             type="text"
             value={sku}
@@ -481,17 +475,14 @@ function ProductForm({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
-          <FieldLabel
-            required
-            hint="How this product is counted or measured when sold, e.g. pcs, kg, bottle."
-          >
-            Unit
+          <FieldLabel required hint={t('form.unitHint')}>
+            {t('form.unit')}
           </FieldLabel>
           <input
             type="text"
             value={unit}
             onChange={(event) => setUnit(event.target.value)}
-            placeholder="pcs, kg, bottle…"
+            placeholder={t('form.unitPlaceholder')}
             required
             className={INPUT_CLASSES}
           />
@@ -499,9 +490,7 @@ function ProductForm({
         </label>
 
         <label className="flex flex-col gap-1.5">
-          <FieldLabel hint="The lowest price per unit this product can be sold for. The actual sale price is set per batch and may be higher. Leave blank to allow any price.">
-            Minimum price (per unit)
-          </FieldLabel>
+          <FieldLabel hint={t('form.minPriceHint')}>{t('form.minPrice')}</FieldLabel>
           <input
             type="number"
             min="0"
@@ -515,20 +504,18 @@ function ProductForm({
       </div>
 
       <Combobox
-        label="Category"
-        hint="Groups similar products together for filtering and reporting. Search for one, or type a new name to create it."
+        label={t('columns.category')}
+        hint={t('form.categoryHint')}
         value={categoryUid}
         onChange={setCategoryUid}
         options={categoryOptions}
-        placeholder="Search or create a category…"
+        placeholder={t('form.categoryPlaceholder')}
         onCreate={handleCreateCategory}
         creating={createCategory.isPending}
       />
 
       <label className="flex flex-col gap-1.5">
-        <FieldLabel hint="Extra details about this product, visible to staff when selling.">
-          Description
-        </FieldLabel>
+        <FieldLabel hint={t('form.descriptionHint')}>{t('form.description')}</FieldLabel>
         <textarea
           value={description}
           onChange={(event) => setDescription(event.target.value)}
@@ -539,9 +526,7 @@ function ProductForm({
       </label>
 
       <label className="flex flex-col gap-1.5">
-        <FieldLabel hint="A photo shown in the product list and on the point-of-sale screen.">
-          Image
-        </FieldLabel>
+        <FieldLabel hint={t('form.imageHint')}>{t('form.image')}</FieldLabel>
         <div className="flex items-center gap-3">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-elevated text-text-muted">
             {product?.image ? (
@@ -563,26 +548,28 @@ function ProductForm({
         type="submit"
         size="lg"
         isLoading={mutation.isPending || uploadImage.isPending}
-        loadingText="Saving…"
+        loadingText={t('common:saving')}
         className="mt-1 self-end"
       >
-        {product ? 'Save changes' : 'Add product'}
+        {product ? t('common:saveChanges') : t('addProduct')}
       </Button>
     </form>
   );
 }
 
 /** "Bought 50 · Sold 12 · Returned 2" — only the movements that happened. */
-function stockHistory(stock: ProductStock): string {
-  const parts: [string, number][] = [
-    ['Bought', stock.purchased],
-    ['Sold', stock.sold],
-    ['Customer returns', stock.customer_returned],
-    ['Sent back', stock.supplier_returned],
-    ['Adjusted', stock.adjusted],
+function stockHistory(stock: ProductStock, t: TFunction<'products'>): string {
+  const parts: [string, string, number][] = [
+    ['purchased', t('history.purchased'), stock.purchased],
+    ['sold', t('history.sold'), stock.sold],
+    ['customer_returned', t('history.customerReturned'), stock.customer_returned],
+    ['supplier_returned', t('history.supplierReturned'), stock.supplier_returned],
+    ['adjusted', t('history.adjusted'), stock.adjusted],
   ];
   const shown = parts
-    .filter(([label, value]) => label === 'Bought' || value !== 0)
-    .map(([label, value]) => `${label} ${label === 'Adjusted' && value > 0 ? `+${value}` : value}`);
+    .filter(([key, , value]) => key === 'purchased' || value !== 0)
+    .map(
+      ([key, label, value]) => `${label} ${key === 'adjusted' && value > 0 ? `+${value}` : value}`,
+    );
   return shown.join(' · ');
 }

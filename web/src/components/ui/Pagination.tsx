@@ -1,6 +1,7 @@
 import { type PaginationMeta } from '@api/types';
 import { Button } from '@components/ui/Button';
 import { useClampPage } from '@lib/useClampPage';
+import { useTranslation } from 'react-i18next';
 
 export interface PaginationProps {
   meta: PaginationMeta;
@@ -17,6 +18,7 @@ export interface PaginationProps {
  * nothing to page through is noise, not a control.
  */
 export function Pagination({ meta, onPageChange }: PaginationProps) {
+  const { t } = useTranslation();
   useClampPage(meta, onPageChange);
   if (meta.total_pages <= 1) return null;
 
@@ -26,9 +28,7 @@ export function Pagination({ meta, onPageChange }: PaginationProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-text-muted">
       <span>
-        Showing <span className="font-medium text-text-secondary">{firstItem}</span>–
-        <span className="font-medium text-text-secondary">{lastItem}</span> of{' '}
-        <span className="font-medium text-text-secondary">{meta.total}</span>
+        {t('common:pagination.showing', { from: firstItem, to: lastItem, total: meta.total })}
       </span>
 
       <div className="flex items-center gap-2">
@@ -38,10 +38,10 @@ export function Pagination({ meta, onPageChange }: PaginationProps) {
           disabled={!meta.has_prev}
           onClick={() => onPageChange(meta.page - 1)}
         >
-          Previous
+          {t('common:previous')}
         </Button>
         <span className="px-1 text-text-secondary">
-          Page {meta.page} of {meta.total_pages}
+          {t('common:pagination.page', { page: meta.page, pages: meta.total_pages })}
         </span>
         <Button
           variant="secondary"
@@ -49,7 +49,7 @@ export function Pagination({ meta, onPageChange }: PaginationProps) {
           disabled={!meta.has_next}
           onClick={() => onPageChange(meta.page + 1)}
         >
-          Next
+          {t('common:next')}
         </Button>
       </div>
     </div>

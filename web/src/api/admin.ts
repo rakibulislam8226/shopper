@@ -5,6 +5,8 @@ import { type ApiErrorResponse } from '@lib/apiErrors';
 import { axios } from '@plugins/axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import i18n from '@/i18n';
+
 import { type ApiResponse, type PaginationMeta } from './types';
 
 export interface AdminShopSummary {
@@ -105,7 +107,7 @@ export function useApproveShop() {
       const response = await axios.post<ApiResponse<Shop>>(
         `/admin/shops/${shopUid}/approve`,
         {},
-        { toast: { error: 'Unable to approve this shop' } },
+        { toast: { error: i18n.t('admin:toast.approveError') } },
       );
       return response.data;
     },
@@ -126,7 +128,7 @@ export function useRejectShop() {
       const response = await axios.post<ApiResponse<Shop>>(
         `/admin/shops/${shopUid}/reject`,
         { reason },
-        { toast: { error: 'Unable to reject this shop' } },
+        { toast: { error: i18n.t('admin:toast.rejectError') } },
       );
       return response.data;
     },
@@ -134,10 +136,7 @@ export function useRejectShop() {
   });
 }
 
-function useShopLifecycleAction(
-  action: 'suspend' | 'reactivate' | 'remove',
-  errorFallback: string,
-) {
+function useShopLifecycleAction(action: 'suspend' | 'reactivate' | 'remove', errorKey: string) {
   const queryClient = useQueryClient();
 
   return useMutation<ApiResponse<Shop>, ApiErrorResponse, { shopUid: string }>({
@@ -145,7 +144,7 @@ function useShopLifecycleAction(
       const response = await axios.post<ApiResponse<Shop>>(
         `/admin/shops/${shopUid}/${action}`,
         {},
-        { toast: { error: errorFallback } },
+        { toast: { error: i18n.t(errorKey) } },
       );
       return response.data;
     },
@@ -153,11 +152,10 @@ function useShopLifecycleAction(
   });
 }
 
-export const useSuspendShop = () =>
-  useShopLifecycleAction('suspend', 'Unable to suspend this shop');
+export const useSuspendShop = () => useShopLifecycleAction('suspend', 'admin:toast.suspendError');
 export const useReactivateShop = () =>
-  useShopLifecycleAction('reactivate', 'Unable to reactivate this shop');
-export const useRemoveShop = () => useShopLifecycleAction('remove', 'Unable to remove this shop');
+  useShopLifecycleAction('reactivate', 'admin:toast.reactivateError');
+export const useRemoveShop = () => useShopLifecycleAction('remove', 'admin:toast.removeError');
 
 export interface AdminStats {
   shops_by_status: {
@@ -251,7 +249,11 @@ export function useSetUserActive() {
       const response = await axios.post<ApiResponse<AdminUser>>(
         `/admin/users/${userUid}/${active ? 'activate' : 'deactivate'}`,
         {},
-        { toast: { error: `Unable to ${active ? 'activate' : 'deactivate'} this account` } },
+        {
+          toast: {
+            error: i18n.t(active ? 'admin:toast.activateError' : 'admin:toast.deactivateError'),
+          },
+        },
       );
       return response.data;
     },

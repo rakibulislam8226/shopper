@@ -6,13 +6,12 @@ import { ArrowLeftIcon, CheckIcon, FileIcon, ShieldIcon } from '@components/ui/i
 import { startSession } from '@lib/session';
 import { useIsAuthenticated } from '@stores/auth';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 interface DocumentField {
   key: 'ownerNid' | 'tradeLicense' | 'tinCertificate' | 'otherDocument';
   type: ShopDocumentType;
-  label: string;
-  description: string;
   required?: boolean;
 }
 
@@ -20,27 +19,19 @@ const DOCUMENT_FIELDS: DocumentField[] = [
   {
     key: 'ownerNid',
     type: 'owner_nid',
-    label: 'Owner NID',
-    description: 'A government-issued ID confirming who owns this shop.',
     required: true,
   },
   {
     key: 'tradeLicense',
     type: 'trade_license',
-    label: 'Trade License',
-    description: 'Proof your business is registered to trade.',
   },
   {
     key: 'tinCertificate',
     type: 'tin_certificate',
-    label: 'TIN Certificate',
-    description: 'Your tax identification, for financial verification.',
   },
   {
     key: 'otherDocument',
     type: 'other',
-    label: 'Other document',
-    description: 'Anything else that supports your application.',
   },
 ];
 
@@ -53,6 +44,7 @@ const DOCUMENT_FIELDS: DocumentField[] = [
  * `/signup`: there is nothing to submit without the fields from step 1.
  */
 export function SignupDocumentsPage() {
+  const { t } = useTranslation('auth');
   const navigate = useNavigate();
   const location = useLocation();
   const isAuthenticated = useIsAuthenticated();
@@ -94,32 +86,30 @@ export function SignupDocumentsPage() {
 
   return (
     <SplitAuthCard
-      panelTitle="Verify your business"
-      panelBody="A quick document check keeps every shop on the platform legitimate — most approvals clear within one business day."
+      panelTitle={t('documents.panelTitle')}
+      panelBody={t('documents.panelBody')}
       panelIcon={<ShieldIcon className="h-6 w-6" />}
     >
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-text-primary">
-          Submit your documents
+          {t('documents.title')}
         </h1>
-        <p className="mt-1 text-sm text-text-muted">
-          The owner NID is required; the rest can wait until later if you're in a hurry.
-        </p>
+        <p className="mt-1 text-sm text-text-muted">{t('documents.subtitle')}</p>
       </div>
 
       <div className="mt-5 flex flex-col gap-3">
         <DocumentRow
-          label="Shop logo"
-          description="A square image to represent your shop across the app."
+          label={t('documents.shopLogo')}
+          description={t('documents.shopLogoDesc')}
           file={shopLogo}
           onSelect={setShopLogo}
           accept=".jpg,.jpeg,.png,.webp"
         />
-        {DOCUMENT_FIELDS.map(({ key, label, description, required }) => (
+        {DOCUMENT_FIELDS.map(({ key, required }) => (
           <DocumentRow
             key={key}
-            label={label}
-            description={description}
+            label={t(`documents.${key}`)}
+            description={t(`documents.${key}Desc`)}
             required={required}
             file={files[key]}
             onSelect={(file) => setFiles((prev) => ({ ...prev, [key]: file }))}
@@ -133,16 +123,14 @@ export function SignupDocumentsPage() {
         fullWidth
         disabled={!canSubmit}
         isLoading={registerShop.isPending}
-        loadingText="Creating your shop…"
+        loadingText={t('documents.creating')}
         onClick={handleSubmit}
         className="mt-5 shadow-lg shadow-indigo-500/25 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-500/30"
       >
-        Create shop
+        {t('documents.create')}
       </Button>
       {!canSubmit && (
-        <p className="mt-2 text-center text-xs text-text-muted">
-          Attach the owner NID above to continue.
-        </p>
+        <p className="mt-2 text-center text-xs text-text-muted">{t('documents.attachNid')}</p>
       )}
 
       <button
@@ -151,7 +139,7 @@ export function SignupDocumentsPage() {
         className="mt-4 flex w-full items-center justify-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary"
       >
         <ArrowLeftIcon className="h-3.5 w-3.5" />
-        Back to account details
+        {t('documents.back')}
       </button>
     </SplitAuthCard>
   );
@@ -172,6 +160,7 @@ function DocumentRow({
   onSelect: (file: File | undefined) => void;
   accept?: string;
 }) {
+  const { t } = useTranslation('auth');
   return (
     <label
       className={`group flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3.5 transition-colors ${
@@ -195,7 +184,7 @@ function DocumentRow({
           <span className="text-sm font-medium text-text-secondary">{label}</span>
           {required && (
             <span className="rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-rose-400 uppercase">
-              Required
+              {t('documents.required')}
             </span>
           )}
         </span>
@@ -213,11 +202,11 @@ function DocumentRow({
           }}
           className="shrink-0 text-xs font-medium text-text-muted hover:text-rose-400"
         >
-          Remove
+          {t('documents.remove')}
         </button>
       ) : (
         <span className="shrink-0 text-xs font-medium text-indigo-400 group-hover:text-indigo-300">
-          Choose file
+          {t('documents.chooseFile')}
         </span>
       )}
 

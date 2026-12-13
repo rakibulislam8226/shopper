@@ -1,6 +1,7 @@
 import { type DailyPoint } from '@api/reports';
-import { formatCurrency, formatDate } from '@lib/format';
+import { formatCurrency, formatDate, formatDateWith } from '@lib/format';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const HEIGHT = 220;
 const MARGIN = { top: 12, right: 8, bottom: 26, left: 56 };
@@ -43,6 +44,7 @@ const AXIS_NUMBER = new Intl.NumberFormat('en-US', {
  * gives screen readers the same data.
  */
 export function DailySalesChart({ points }: { points: DailyPoint[] }) {
+  const { t } = useTranslation('overview');
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hovered, setHovered] = useState<number | null>(null);
@@ -75,7 +77,7 @@ export function DailySalesChart({ points }: { points: DailyPoint[] }) {
   return (
     <div ref={containerRef} className="relative">
       {width > 0 && (
-        <svg width={width} height={HEIGHT} role="img" aria-label="Daily net sales">
+        <svg width={width} height={HEIGHT} role="img" aria-label={t('dailyNetSales')}>
           {Array.from({ length: TICKS + 1 }, (_, index) => {
             const value = step * index;
             const lineY = y(value);
@@ -125,7 +127,10 @@ export function DailySalesChart({ points }: { points: DailyPoint[] }) {
                     textAnchor="middle"
                     className="fill-text-faint text-[11px]"
                   >
-                    {formatDate(point.date).replace(/,? \d{4}$/, '')}
+                    {formatDateWith(new Date(`${point.date}T00:00:00`), {
+                      day: 'numeric',
+                      month: 'short',
+                    })}
                   </text>
                 )}
                 {/* Hit target: the whole column, taller and wider than the bar. */}
@@ -156,20 +161,22 @@ export function DailySalesChart({ points }: { points: DailyPoint[] }) {
           }}
         >
           <p className="font-medium text-text-primary">{formatDate(hoveredPoint.date)}</p>
-          <p className="text-text-secondary">{formatCurrency(hoveredPoint.net_amount)} net</p>
+          <p className="text-text-secondary">
+            {t('chart.net', { amount: formatCurrency(hoveredPoint.net_amount) })}
+          </p>
           <p className="text-text-muted">
-            {hoveredPoint.sales_count} {hoveredPoint.sales_count === 1 ? 'sale' : 'sales'}
+            {t('chart.salesCount', { count: hoveredPoint.sales_count })}
           </p>
         </div>
       )}
 
       <table className="sr-only">
-        <caption>Daily net sales</caption>
+        <caption>{t('dailyNetSales')}</caption>
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Net sales</th>
-            <th>Sales</th>
+            <th>{t('common:date')}</th>
+            <th>{t('metrics.netSales')}</th>
+            <th>{t('metrics.sales')}</th>
           </tr>
         </thead>
         <tbody>

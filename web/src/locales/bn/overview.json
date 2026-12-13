@@ -1,0 +1,57 @@
+{
+  "welcome": "স্বাগতম, {{name}}",
+  "welcomeNoName": "আবার স্বাগতম",
+  "description": "আপনার দোকানের বিক্রি ও স্টক এক নজরে।",
+  "noShop": {
+    "title": "কোনো সক্রিয় দোকান নেই",
+    "description": "হিসাব দেখতে সুইচার থেকে একটি দোকান বেছে নিন।"
+  },
+  "loadError": "ওভারভিউ লোড করা যায়নি।",
+  "period": {
+    "today": "আজ",
+    "lastDays_one": "গত {{count}} দিনে",
+    "lastDays_other": "গত {{count}} দিনে"
+  },
+  "salesmanNote": "বিক্রির হিসাবে শুধু আপনার নিজের লেখা বিক্রি দেখানো হচ্ছে।",
+  "metrics": {
+    "netSales": "নিট বিক্রি",
+    "netSalesHint": "{{gross}} মোট − {{refunds}} ফেরত",
+    "sales": "বিক্রি",
+    "salesHint_one": "{{period}} {{count}}টি ইউনিট বিক্রি",
+    "salesHint_other": "{{period}} {{count}}টি ইউনিট বিক্রি",
+    "grossProfit": "মোট লাভ",
+    "grossProfitHint": "{{cost}} পণ্যের খরচ বাদে",
+    "averageSale": "গড় বিক্রি",
+    "averageSaleHint": "প্রতি বিক্রিতে নিট বিক্রি",
+    "lowStock": "কম স্টকের পণ্য",
+    "lowStockHint_one": "সক্রিয় পণ্য, {{count}} ইউনিট বা তার কম",
+    "lowStockHint_other": "সক্রিয় পণ্য, {{count}} ইউনিট বা তার কম"
+  },
+  "recentSales": "সাম্প্রতিক বিক্রি",
+  "dailyNetSales": "দৈনিক নিট বিক্রি",
+  "viewSales": "বিক্রি দেখুন",
+  "noSalesPeriod": "{{period}} কোনো বিক্রি নেই।",
+  "lowStockTitle": "কম স্টক",
+  "inventory": "ইনভেন্টরি",
+  "topProducts": "{{period}} সেরা পণ্য",
+  "snapshot": {
+    "title": "দোকানের সারসংক্ষেপ",
+    "expenses": "{{period}} খরচ",
+    "netProfit": "নিট লাভ (খরচ বাদে)",
+    "stockValue": "স্টকের মূল্য (ক্রয়মূল্যে)",
+    "activeStaff": "সক্রিয় স্টাফ",
+    "timeZone": "টাইম জোন"
+  },
+  "noSalesYet": "এখনো কোনো বিক্রি লেখা হয়নি।",
+  "allStocked_one": "সব সক্রিয় পণ্য {{count}} ইউনিটের বেশি আছে।",
+  "allStocked_other": "সব সক্রিয় পণ্য {{count}} ইউনিটের বেশি আছে।",
+  "outOfStock": "স্টক শেষ",
+  "unitsLeft": "{{quantity}} {{unit}} বাকি",
+  "more": "আরও {{count}}টি",
+  "noProductsSold": "এখনো কোনো পণ্য বিক্রি হয়নি।",
+  "chart": {
+    "net": "নিট {{amount}}",
+    "salesCount_one": "{{count}}টি বিক্রি",
+    "salesCount_other": "{{count}}টি বিক্রি"
+  }
+}

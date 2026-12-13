@@ -8,6 +8,7 @@ import { StatusPill } from '@components/ui/StatusPill';
 import { formatCurrency, formatDate } from '@lib/format';
 import { useAuthStore } from '@stores/auth';
 import { type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 
 import { AdjustBatchForm, MovementsPanel, SupplierReturnForm } from './InventoryPage';
@@ -41,6 +42,7 @@ function CostRow({ label, value, strong }: { label: string; value: string; stron
 
 /** One batch: what was bought, what is left, what it cost, and its history. */
 export function InventoryBatchPage() {
+  const { t } = useTranslation('inventory');
   const { batchUid } = useParams();
   const shopUid = useAuthStore((state) => state.activeShopUid);
   const { data, isLoading, isError } = useInventoryBatch(shopUid, batchUid);
@@ -51,7 +53,7 @@ export function InventoryBatchPage() {
       to="/dashboard/inventory"
       className="mb-4 inline-flex items-center gap-1.5 text-sm text-text-muted transition-colors hover:text-text-primary"
     >
-      <span aria-hidden="true">←</span> Inventory
+      <span aria-hidden="true">←</span> {t('title')}
     </Link>
   );
 
@@ -60,8 +62,8 @@ export function InventoryBatchPage() {
       <div className="mx-auto max-w-7xl">
         {back}
         <EmptySection
-          title="Batch not found"
-          description="It may belong to another shop, or the link is out of date."
+          title={t('batch.notFoundTitle')}
+          description={t('batch.notFoundDescription')}
         />
       </div>
     );
@@ -106,25 +108,27 @@ export function InventoryBatchPage() {
               {batch.product.name}
             </h1>
             <StatusPill
-              label={depleted ? 'Sold out' : 'In stock'}
+              label={depleted ? t('batch.soldOut') : t('batch.inStock')}
               tone={depleted ? 'negative' : 'positive'}
             />
           </div>
           <p className="mt-1 text-sm text-text-muted">
-            Batch bought {formatDate(batch.purchased_at)}
-            {batch.supplier_name && <> from {batch.supplier_name}</>}
-            {batch.product.sku && <> · SKU {batch.product.sku}</>}
+            {t('batch.boughtOn', { date: formatDate(batch.purchased_at) })}
+            {batch.supplier_name && (
+              <> {t('batch.fromSupplier', { supplier: batch.supplier_name })}</>
+            )}
+            {batch.product.sku && <> · {t('batch.sku', { sku: batch.product.sku })}</>}
           </p>
         </div>
 
         {canManage && (
           <div className="flex gap-2">
             <Button variant="secondary" size="lg" onClick={() => setDialog('adjust')}>
-              Adjust
+              {t('batch.adjust')}
             </Button>
             {!depleted && (
               <Button size="lg" onClick={() => setDialog('return')}>
-                Return to supplier
+                {t('returnToSupplier')}
               </Button>
             )}
           </div>
@@ -132,9 +136,9 @@ export function InventoryBatchPage() {
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Received" value={`${batch.quantity} ${unit}`} />
+        <Stat label={t('batch.received')} value={`${batch.quantity} ${unit}`} />
         <Stat
-          label="Remaining"
+          label={t('batch.remaining')}
           value={`${batch.remaining_quantity} ${unit}`}
           hint={
             <div className="flex items-center gap-2">
@@ -144,20 +148,24 @@ export function InventoryBatchPage() {
                   style={{ width: `${100 - usedPercent}%` }}
                 />
               </div>
-              <span>{used} out</span>
+              <span>{t('batch.usedOut', { count: used })}</span>
             </div>
           }
         />
         {perUnit !== null && (
-          <Stat label="Cost per unit" value={formatCurrency(perUnit)} hint="Including all costs" />
+          <Stat
+            label={t('batch.costPerUnit')}
+            value={formatCurrency(perUnit)}
+            hint={t('batch.includingAllCosts')}
+          />
         )}
         <Stat
-          label="Sale price"
+          label={t('batch.salePrice')}
           value={batch.sale_price ? formatCurrency(batch.sale_price) : '—'}
           hint={
             batch.min_price
-              ? `per ${unit} · minimum ${formatCurrency(batch.min_price)}`
-              : `per ${unit} · no minimum`
+              ? t('batch.perUnitMinimum', { unit, min: formatCurrency(batch.min_price) })
+              : t('batch.perUnitNoMinimum', { unit })
           }
         />
       </div>
@@ -165,37 +173,48 @@ export function InventoryBatchPage() {
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
         {batch.total_cost !== null && goods !== null && (
           <section className="rounded-2xl border border-edge-strong bg-card p-5">
-            <h2 className="mb-4 text-sm font-semibold text-text-primary">Cost breakdown</h2>
+            <h2 className="mb-4 text-sm font-semibold text-text-primary">
+              {t('batch.costBreakdown')}
+            </h2>
             <dl className="flex flex-col gap-2.5 text-sm">
               <CostRow
                 label={
                   batch.unit_cost
-                    ? `Goods (${batch.quantity} × ${formatCurrency(batch.unit_cost)})`
-                    : 'Goods'
+                    ? t('batch.goodsDetail', {
+                        quantity: batch.quantity,
+                        cost: formatCurrency(batch.unit_cost),
+                      })
+                    : t('batch.goods')
                 }
                 value={formatCurrency(goods)}
               />
-              <CostRow label="Carry cost" value={formatCurrency(batch.carry_cost ?? '0')} />
-              <CostRow label="Other costs" value={formatCurrency(batch.other_cost ?? '0')} />
-              <CostRow label="Total" value={formatCurrency(batch.total_cost)} strong />
+              <CostRow
+                label={t('batch.carryCost')}
+                value={formatCurrency(batch.carry_cost ?? '0')}
+              />
+              <CostRow
+                label={t('batch.otherCosts')}
+                value={formatCurrency(batch.other_cost ?? '0')}
+              />
+              <CostRow label={t('common:total')} value={formatCurrency(batch.total_cost)} strong />
             </dl>
           </section>
         )}
         <section className="rounded-2xl border border-edge-strong bg-card p-5">
-          <h2 className="mb-4 text-sm font-semibold text-text-primary">QR code</h2>
+          <h2 className="mb-4 text-sm font-semibold text-text-primary">{t('batch.qrCode')}</h2>
           <BatchQrCard batch={batch} />
         </section>
       </div>
 
       <section className="mt-8">
-        <h2 className="mb-3 text-base font-semibold text-text-primary">History</h2>
+        <h2 className="mb-3 text-base font-semibold text-text-primary">{t('batch.history')}</h2>
         <MovementsPanel shopUid={shopUid} batchUid={batch.uid} />
       </section>
 
       <Modal
         open={dialog === 'adjust'}
         onClose={() => setDialog(null)}
-        title="Adjust batch"
+        title={t('adjustTitle')}
         size="md"
       >
         <AdjustBatchForm shopUid={shopUid} batch={batch} onDone={() => setDialog(null)} />
@@ -203,7 +222,7 @@ export function InventoryBatchPage() {
       <Modal
         open={dialog === 'return'}
         onClose={() => setDialog(null)}
-        title="Return to supplier"
+        title={t('returnToSupplier')}
         size="md"
       >
         <SupplierReturnForm shopUid={shopUid} batch={batch} onDone={() => setDialog(null)} />

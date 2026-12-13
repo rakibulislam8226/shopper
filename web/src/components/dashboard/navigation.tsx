@@ -7,6 +7,7 @@ import { type ReactNode } from 'react';
  * route, nothing else.
  */
 export interface NavItem {
+  /** Translation key in the `nav` namespace. */
   label: string;
   /** Present on a leaf item (navigates) and absent on a parent — a parent's
    * "path" is nonsensical since it renders no page of its own, just expands. */
@@ -53,57 +54,58 @@ const paths = {
 };
 
 export interface NavSection {
+  /** Translation key in the `nav` namespace. */
   heading: string;
   items: NavItem[];
 }
 
 export const NAV_SECTIONS: NavSection[] = [
   {
-    heading: 'Overview',
-    items: [{ label: 'Dashboard', path: '/dashboard', icon: paths.grid }],
+    heading: 'sections.overview',
+    items: [{ label: 'items.dashboard', path: '/dashboard', icon: paths.grid }],
   },
   {
-    heading: 'Operations',
+    heading: 'sections.operations',
     items: [
-      { label: 'Products', path: '/dashboard/products', icon: paths.box },
-      { label: 'Inventory', path: '/dashboard/inventory', icon: paths.layers },
-      { label: 'Sales', path: '/dashboard/sales', icon: paths.receipt },
-      { label: 'Expenses', path: '/dashboard/expenses', icon: paths.wallet },
+      { label: 'items.products', path: '/dashboard/products', icon: paths.box },
+      { label: 'items.inventory', path: '/dashboard/inventory', icon: paths.layers },
+      { label: 'items.sales', path: '/dashboard/sales', icon: paths.receipt },
+      { label: 'items.expenses', path: '/dashboard/expenses', icon: paths.wallet },
     ],
   },
   {
-    heading: 'Organization',
+    heading: 'sections.organization',
     items: [
-      { label: 'Employees', path: '/dashboard/employees', icon: paths.users },
+      { label: 'items.employees', path: '/dashboard/employees', icon: paths.users },
       {
-        label: 'Organizations',
+        label: 'items.organizations',
         path: '/dashboard/organizations',
         icon: paths.building,
         requiresMultipleShops: true,
       },
-      { label: 'Audit log', path: '/dashboard/audit', icon: paths.scroll, ownerOnly: true },
+      { label: 'items.auditLog', path: '/dashboard/audit', icon: paths.scroll, ownerOnly: true },
     ],
   },
   {
-    heading: 'Account',
+    heading: 'sections.account',
     items: [
       {
-        label: 'Settings',
+        label: 'items.settings',
         icon: paths.gear,
         children: [
           {
-            label: 'Shop details',
+            label: 'items.shopDetails',
             path: '/dashboard/settings/profile',
             icon: paths.card,
             ownerOnly: true,
           },
           {
-            label: 'Documents',
+            label: 'items.documents',
             path: '/dashboard/settings/documents',
             icon: paths.file,
             ownerOnly: true,
           },
-          { label: 'Appearance', path: '/dashboard/settings/appearance', icon: paths.sun },
+          { label: 'items.appearance', path: '/dashboard/settings/appearance', icon: paths.sun },
         ],
       },
     ],

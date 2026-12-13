@@ -47,7 +47,9 @@
      Inter is the interface face: designed for screens, with the tall x-height
      and unambiguous 1/l/I that a data-dense admin panel needs. The stack falls
      back to the platform UI font, so nothing breaks if the webfont is absent. */
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-sans:
+    'Inter', 'Noto Sans Bengali', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    sans-serif;
 
   /* Sidebar navigation type. Named rather than inlined so the whole nav
      re-sizes from one line. */

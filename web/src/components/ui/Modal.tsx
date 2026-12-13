@@ -2,6 +2,7 @@ import { cn } from '@lib/cn';
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 
 import { CloseIcon } from './icons';
 
@@ -31,6 +32,7 @@ export interface ModalProps {
  * Closes on Escape or a backdrop click.
  */
 export function Modal({ open, onClose, title, description, size = 'md', children }: ModalProps) {
+  const { t } = useTranslation();
   const titleId = useId();
   // Callers usually render content only while open (`{item && <Form />}`);
   // keep the last open content so the panel doesn't empty during its exit.
@@ -102,7 +104,7 @@ export function Modal({ open, onClose, title, description, size = 'md', children
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Close"
+                  aria-label={t('common:close')}
                   className="-mr-1.5 shrink-0 rounded-lg p-1.5 text-text-muted transition-colors hover:bg-panel hover:text-text-primary"
                 >
                   <CloseIcon className="h-5 w-5" />

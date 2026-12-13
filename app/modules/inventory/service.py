@@ -430,7 +430,8 @@ async def adjust_batch(
     new_remaining = batch.remaining_quantity + change
     if new_remaining < 0:
         raise AppError(
-            _ADJUST_BELOW_ZERO.format(remaining=batch.remaining_quantity, requested=-change),
+            _ADJUST_BELOW_ZERO,
+            params={"remaining": batch.remaining_quantity, "requested": -change},
             status_code=status.HTTP_409_CONFLICT,
             field="quantity_change",
         )
@@ -442,7 +443,8 @@ async def adjust_batch(
         removed = -min(await net_adjustment(db, batch_id=batch.id), 0)
         if change > removed or new_remaining > batch.quantity:
             raise AppError(
-                _ADJUST_ABOVE_REMOVED.format(removed=removed),
+                _ADJUST_ABOVE_REMOVED,
+                params={"removed": removed},
                 status_code=status.HTTP_409_CONFLICT,
                 field="quantity_change",
             )
@@ -500,7 +502,8 @@ async def stock_out(
     available = sum(b.remaining_quantity for b in batches)
     if available < payload.quantity:
         raise AppError(
-            _INSUFFICIENT_STOCK.format(available=available, unit=product.unit),
+            _INSUFFICIENT_STOCK,
+            params={"available": available, "unit": product.unit},
             status_code=status.HTTP_409_CONFLICT,
             field="quantity",
         )

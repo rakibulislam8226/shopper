@@ -2,6 +2,7 @@ import { Button, ButtonLink } from '@components/ui/Button';
 import { signOut } from '@lib/session';
 import { useAuthStore } from '@stores/auth';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 /** First letters of the user's name, for the avatar disc. */
@@ -12,6 +13,7 @@ function initials(name: string): string {
 
 /** Signed-in navbar control: avatar button opening a profile panel. */
 export function UserMenu() {
+  const { t } = useTranslation('nav');
   const navigate = useNavigate();
   const name = useAuthStore((state) => state.name);
   const [open, setOpen] = useState(false);
@@ -32,7 +34,7 @@ export function UserMenu() {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label="Account menu"
+        aria-label={t('account.menu')}
         className="rounded-full bg-linear-to-br from-indigo-500 to-purple-600 font-bold text-white shadow-md shadow-indigo-500/20 hover:scale-105"
       >
         {initials(name)}
@@ -42,7 +44,7 @@ export function UserMenu() {
         <>
           <button
             type="button"
-            aria-label="Close menu"
+            aria-label={t('account.closeMenu')}
             onClick={() => setOpen(false)}
             className="fixed inset-0 z-40 cursor-default"
           />
@@ -64,7 +66,7 @@ export function UserMenu() {
               onClick={() => setOpen(false)}
               className="justify-start rounded-none"
             >
-              Appearance
+              {t('items.appearance')}
             </ButtonLink>
 
             <Button
@@ -75,7 +77,7 @@ export function UserMenu() {
               onClick={handleSignOut}
               className="justify-start rounded-none border-t border-edge hover:text-rose-400"
             >
-              Sign out
+              {t('account.signOut')}
             </Button>
           </div>
         </>

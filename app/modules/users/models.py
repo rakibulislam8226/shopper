@@ -54,6 +54,11 @@ class User(BaseModel):
         server_default="false",
     )
 
+    # Interface and message language: "en" or "bn" (see app/core/i18n.py).
+    language: Mapped[str] = mapped_column(
+        String(5), nullable=False, default="en", server_default="en"
+    )
+
     # The shop currently selected for this user — a user operates inside
     # exactly one shop at a time, switched via `POST /api/users/active-shop`
     # (see users/service.py:switch_active_shop). Only an ACTIVE shop may be

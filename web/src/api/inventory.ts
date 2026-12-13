@@ -1,6 +1,9 @@
 import { type ApiErrorResponse } from '@lib/apiErrors';
+import { useIdempotencyKey } from '@lib/idempotency';
 import { axios } from '@plugins/axios';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import i18n from '@/i18n';
 
 import { type MembershipRole } from './memberships';
 import { type ApiResponse, type PaginationMeta } from './types';
@@ -189,17 +192,25 @@ export interface StockInPayload {
 
 export function useStockIn() {
   const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
 
   return useMutation<ApiResponse<InventoryBatch>, ApiErrorResponse, StockInPayload>({
     mutationFn: async ({ shopUid, ...body }) => {
       const response = await axios.post<ApiResponse<InventoryBatch>>(
         `/shops/${shopUid}/inventory/batches`,
         body,
-        { toast: { success: 'Stock added', error: 'Unable to add stock' } },
+        {
+          headers: idempotency.headers(),
+          toast: {
+            success: i18n.t('inventory:toast.stockInSuccess'),
+            error: i18n.t('inventory:toast.stockInError'),
+          },
+        },
       );
       return response.data;
     },
     onSuccess: (_response, { shopUid }) => invalidateStock(queryClient, shopUid),
+    onSettled: (_data, error) => idempotency.settle(error),
   });
 }
 
@@ -212,17 +223,25 @@ export interface StockOutPayload {
 
 export function useStockOut() {
   const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
 
   return useMutation<ApiResponse<unknown>, ApiErrorResponse, StockOutPayload>({
     mutationFn: async ({ shopUid, ...body }) => {
       const response = await axios.post<ApiResponse<unknown>>(
         `/shops/${shopUid}/inventory/stock-out`,
         body,
-        { toast: { success: 'Stock removed', error: 'Unable to remove stock' } },
+        {
+          headers: idempotency.headers(),
+          toast: {
+            success: i18n.t('inventory:toast.stockOutSuccess'),
+            error: i18n.t('inventory:toast.stockOutError'),
+          },
+        },
       );
       return response.data;
     },
     onSuccess: (_response, { shopUid }) => invalidateStock(queryClient, shopUid),
+    onSettled: (_data, error) => idempotency.settle(error),
   });
 }
 
@@ -235,16 +254,24 @@ export interface AdjustBatchPayload {
 
 export function useAdjustBatch() {
   const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
 
   return useMutation<ApiResponse<InventoryBatch>, ApiErrorResponse, AdjustBatchPayload>({
     mutationFn: async ({ shopUid, batchUid, ...body }) => {
       const response = await axios.post<ApiResponse<InventoryBatch>>(
         `/shops/${shopUid}/inventory/batches/${batchUid}/adjust`,
         body,
-        { toast: { success: 'Batch adjusted', error: 'Unable to adjust batch' } },
+        {
+          headers: idempotency.headers(),
+          toast: {
+            success: i18n.t('inventory:toast.adjustSuccess'),
+            error: i18n.t('inventory:toast.adjustError'),
+          },
+        },
       );
       return response.data;
     },
     onSuccess: (_response, { shopUid }) => invalidateStock(queryClient, shopUid),
+    onSettled: (_data, error) => idempotency.settle(error),
   });
 }

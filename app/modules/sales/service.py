@@ -139,7 +139,8 @@ async def checkout(
             raise AppError(_PRODUCT_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND, field="items")
         if not product.is_active:
             raise AppError(
-                _PRODUCT_INACTIVE.format(name=product.name),
+                _PRODUCT_INACTIVE,
+                params={"name": product.name},
                 status_code=status.HTTP_409_CONFLICT,
                 field="items",
             )
@@ -149,16 +150,16 @@ async def checkout(
             batches = [b for b in batches if b.uid == item.batch_uid]
             if not batches:
                 raise AppError(
-                    _BATCH_UNAVAILABLE.format(name=product.name),
+                    _BATCH_UNAVAILABLE,
+                    params={"name": product.name},
                     status_code=status.HTTP_409_CONFLICT,
                     field="items",
                 )
         available = sum(b.remaining_quantity for b in batches)
         if available < item.quantity:
             raise AppError(
-                _INSUFFICIENT_STOCK.format(
-                    name=product.name, available=available, unit=product.unit
-                ),
+                _INSUFFICIENT_STOCK,
+                params={"name": product.name, "available": available, "unit": product.unit},
                 status_code=status.HTTP_409_CONFLICT,
                 field="items",
             )
@@ -182,7 +183,8 @@ async def checkout(
             floor = price_floor(batch.min_price, product.min_price)
             if floor is not None and item.unit_price < floor:
                 raise AppError(
-                    _BELOW_FLOOR.format(name=product.name, floor=floor, unit=product.unit),
+                    _BELOW_FLOOR,
+                    params={"name": product.name, "floor": floor, "unit": product.unit},
                     status_code=status.HTTP_409_CONFLICT,
                     field="items",
                 )
@@ -348,7 +350,8 @@ async def return_sale(
     remaining_qty = sale.quantity - returned_qty
     if payload.quantity > remaining_qty:
         raise AppError(
-            _RETURN_TOO_MANY.format(remaining=remaining_qty, unit=product.unit),
+            _RETURN_TOO_MANY,
+            params={"remaining": remaining_qty, "unit": product.unit},
             status_code=status.HTTP_409_CONFLICT,
             field="quantity",
         )
@@ -359,7 +362,8 @@ async def return_sale(
     refund = payload.refund_amount if payload.refund_amount is not None else refund_limit
     if refund > refund_limit:
         raise AppError(
-            _REFUND_TOO_LARGE.format(limit=refund_limit),
+            _REFUND_TOO_LARGE,
+            params={"limit": refund_limit},
             status_code=status.HTTP_409_CONFLICT,
             field="refund_amount",
         )

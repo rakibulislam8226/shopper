@@ -1,0 +1,43 @@
+{
+  "badge": "Multi-tenant shop management",
+  "heroBefore": "Run every shop from",
+  "heroHighlight": "one place",
+  "heroBody": "Organizations, staff roles, inventory and sales — with the correctness rules enforced by the database rather than trusted to whoever writes the next feature.",
+  "getStarted": "Get started",
+  "stats": {
+    "exact": { "value": "Exact", "label": "decimal money math" },
+    "zero": { "value": "Zero", "label": "cascading deletes" },
+    "append": { "value": "Append", "label": "only audit log" }
+  },
+  "featuresTitle": "Built on rules, not conventions",
+  "featuresBody": "Anything that would corrupt inventory or accounting is rejected by the schema itself, so a bug in a new feature cannot quietly cost money.",
+  "features": {
+    "tenant": {
+      "title": "Multi-tenant by design",
+      "description": "Every org-scoped row carries an indexed organization_id, and every query filters on it. Tenants cannot see each other, structurally."
+    },
+    "roles": {
+      "title": "Roles that actually gate",
+      "description": "Owner, manager, salesman — one membership per person per organization, promotions update the role rather than forking history."
+    },
+    "stock": {
+      "title": "Stock that cannot go negative",
+      "description": "Inventory rules live in the database as CHECK constraints, not in a service method someone can forget to call."
+    },
+    "money": {
+      "title": "Money you can reconcile",
+      "description": "Exact decimals everywhere, never floats. The unit price is frozen onto each sale, so a later price change cannot rewrite what a customer paid."
+    },
+    "history": {
+      "title": "History that survives",
+      "description": "Nothing is hard-deleted. Every foreign key restricts, statuses move instead of rows disappearing, and financial history stays intact."
+    },
+    "audit": {
+      "title": "An audit trail worth reading",
+      "description": "Append-only records of who changed what, with before and after snapshots — per organization, or platform-wide."
+    }
+  },
+  "ctaTitle": "Ready when you are",
+  "ctaBody": "Sign in with the phone number your administrator registered.",
+  "ctaButton": "Sign in to your account"
+}

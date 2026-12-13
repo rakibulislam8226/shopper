@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 
 import { InfoIcon } from './icons';
 
@@ -22,6 +23,7 @@ interface Position {
  * trigger when there isn't room below.
  */
 export function InfoTooltip({ text }: { text: string }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<Position | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -69,7 +71,7 @@ export function InfoTooltip({ text }: { text: string }) {
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
         onClick={() => setOpen((value) => !value)}
-        aria-label="More information"
+        aria-label={t('common:moreInfo')}
         className="flex h-4 w-4 cursor-help items-center justify-center rounded-full text-text-faint transition-colors hover:text-indigo-400"
       >
         <InfoIcon className="h-3.5 w-3.5" />

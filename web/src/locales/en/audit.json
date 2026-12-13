@@ -1,0 +1,74 @@
+{
+  "title": "Audit log",
+  "description": "Who did what in your shop, and when.",
+  "noShop": {
+    "title": "No active shop",
+    "description": "Select a shop from the switcher to see its history."
+  },
+  "ownerOnly": {
+    "title": "Owner only",
+    "description": "The audit log is for the shop owner — it records what everyone, managers included, has done."
+  },
+  "everyone": "Everyone",
+  "everything": "Everything",
+  "loadError": "Unable to load the audit log.",
+  "empty": {
+    "title": "Nothing recorded",
+    "description": "No changes match these filters. Try a longer period."
+  },
+  "platformAdmin": "platform admin",
+  "categories": {
+    "product": "Products",
+    "inventory": "Inventory",
+    "sale": "Sales",
+    "purchase": "Purchases",
+    "expense": "Expenses",
+    "member": "Staff",
+    "shop": "Shop"
+  },
+  "fields": {
+    "min_price": "Min. price",
+    "unit_cost": "Unit cost",
+    "carry_cost": "Carry cost",
+    "other_cost": "Other costs",
+    "is_active": "Active",
+    "paid_to": "Paid to",
+    "purchased_at": "Bought on",
+    "document_type": "Document",
+    "new_account": "New account"
+  },
+  "actions": {
+    "product_created": "Added product {{subject}}",
+    "product_updated": "Edited product {{subject}}",
+    "product_activated": "Activated product {{subject}}",
+    "product_deactivated": "Deactivated product {{subject}}",
+    "product_image_updated": "Changed the photo of {{subject}}",
+    "product_category_created": "Created product category {{subject}}",
+    "inventory_stock_in": "Stocked in {{qty}} of {{subject}}",
+    "inventory_stock_out": "Removed {{qty}} of {{subject}} from stock",
+    "inventory_batch_adjusted": "Adjusted a batch of {{subject}}",
+    "sale_recorded_one": "Recorded a sale of {{total}} ({{count}} product)",
+    "sale_recorded_other": "Recorded a sale of {{total}} ({{count}} products)",
+    "sale_returned": "Took back {{qty}} of {{subject}} from a customer",
+    "purchase_returned": "Returned {{qty}} of {{subject}} to the supplier",
+    "expense_created": "Added expense: {{category}}, {{amount}}",
+    "expense_updated": "Edited an expense",
+    "expense_deleted": "Deleted expense: {{category}}, {{amount}}",
+    "expense_category_created": "Created expense category {{subject}}",
+    "member_added": "Added {{subject}} as {{role}}",
+    "member_role_changed": "Changed {{subject}}'s role from {{from}} to {{to}}",
+    "member_invited": "Invited {{subject}} as {{role}}",
+    "member_invite_resent": "Sent a new invite link to {{subject}}",
+    "member_invite_cancelled": "Cancelled the invite for {{subject}}",
+    "member_joined": "{{subject}} joined as {{role}} from an invite link",
+    "member_removed": "Removed {{subject}} from the shop",
+    "shop_profile_updated": "Edited the shop profile",
+    "shop_logo_updated": "Changed the shop logo",
+    "shop_document_uploaded": "Uploaded a shop document",
+    "shop_approved": "Approved the shop",
+    "shop_rejected": "Rejected the shop",
+    "shop_suspended": "Suspended the shop",
+    "shop_reactivated": "Reactivated the shop",
+    "shop_removed": "Removed the shop"
+  }
+}

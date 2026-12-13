@@ -1,5 +1,7 @@
+import { LanguageSwitch } from '@components/auth/LanguageSwitch';
 import { BrandMarkIcon, SparkleIcon } from '@components/ui/icons';
 import { type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import signinShopImage from '@/assets/signin-shop.jpeg';
@@ -13,24 +15,9 @@ interface AuthCardProps {
   signUp: ReactNode;
 }
 
-const BRAND_COPY: Record<
-  AuthMode,
-  { title: string; body: string; to: string; cta: string; image: string }
-> = {
-  signin: {
-    title: 'New here?',
-    body: 'Create a shop in minutes — inventory, staff roles, and sales, all in one place.',
-    to: '/signup',
-    cta: 'Create an account',
-    image: signupShopImage,
-  },
-  signup: {
-    title: 'Welcome back',
-    body: 'Sign in to pick up where you left off — your shop is waiting.',
-    to: '/login',
-    cta: 'Sign in',
-    image: signinShopImage,
-  },
+const BRAND_COPY: Record<AuthMode, { to: string; image: string }> = {
+  signin: { to: '/signup', image: signupShopImage },
+  signup: { to: '/login', image: signinShopImage },
 };
 
 /**
@@ -41,6 +28,7 @@ const BRAND_COPY: Record<
  * the transition never unmounts either form.
  */
 export function AuthCard({ mode, signIn, signUp }: AuthCardProps) {
+  const { t } = useTranslation('auth');
   const isSignUp = mode === 'signup';
   const copy = BRAND_COPY[mode];
 
@@ -66,6 +54,7 @@ export function AuthCard({ mode, signIn, signUp }: AuthCardProps) {
         className="animate-drift pointer-events-none absolute right-[10%] bottom-1/4 h-80 w-80 rounded-full bg-purple-500/10 blur-3xl"
       />
 
+      <LanguageSwitch className="absolute top-4 right-4 z-10" />
       <div className="relative grid h-180 w-full max-w-5xl grid-cols-1 overflow-hidden rounded-3xl border border-edge-strong shadow-2xl shadow-black/30 md:grid-cols-2">
         {/* ---- Form layer: both forms always mounted, cross-faded by mode. ---- */}
         <div className="relative col-span-1 overflow-hidden backdrop-blur-3xl backdrop-saturate-150 md:col-span-2 md:grid md:grid-cols-2">
@@ -125,13 +114,17 @@ export function AuthCard({ mode, signIn, signUp }: AuthCardProps) {
             <span className="pointer-events-auto relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/20 backdrop-blur">
               <BrandMarkIcon className="h-6 w-6" />
             </span>
-            <h2 className="relative text-2xl font-bold tracking-tight text-white">{copy.title}</h2>
-            <p className="relative max-w-xs text-sm leading-relaxed text-white/85">{copy.body}</p>
+            <h2 className="relative text-2xl font-bold tracking-tight text-white">
+              {t(`brand.${mode}.title`)}
+            </h2>
+            <p className="relative max-w-xs text-sm leading-relaxed text-white/85">
+              {t(`brand.${mode}.body`)}
+            </p>
             <Link
               to={copy.to}
               className="pointer-events-auto relative mt-2 inline-flex items-center justify-center rounded-lg border border-white/30 px-4 py-2 text-sm font-semibold text-white backdrop-blur-lg transition-all duration-200 hover:scale-[1.03] hover:bg-white/10 active:scale-[0.98]"
             >
-              {copy.cta}
+              {t(`brand.${mode}.cta`)}
             </Link>
           </div>
         </div>

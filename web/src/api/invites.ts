@@ -3,6 +3,8 @@ import { type ApiErrorResponse } from '@lib/apiErrors';
 import { axios } from '@plugins/axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import i18n from '@/i18n';
+
 import { type ApiResponse } from './types';
 
 /** Mirrors `app/modules/invites/schemas.py`. */
@@ -70,7 +72,7 @@ export function useCreateInvite() {
       const response = await axios.post<ApiResponse<InviteLinkData>>(
         `/shops/${shopUid}/invites`,
         body,
-        { toast: { error: 'Unable to create invite' } },
+        { toast: { error: i18n.t('auth:toast.createInviteFailed') } },
       );
       return response.data;
     },
@@ -93,7 +95,7 @@ export function useResendInvite() {
       const response = await axios.post<ApiResponse<InviteLinkData>>(
         `/shops/${shopUid}/invites/${inviteUid}/resend`,
         null,
-        { toast: { error: 'Unable to create a new link' } },
+        { toast: { error: i18n.t('auth:toast.newLinkFailed') } },
       );
       return response.data;
     },
@@ -109,7 +111,12 @@ export function useCancelInvite() {
     mutationFn: async ({ shopUid, inviteUid }) => {
       const response = await axios.delete<ApiResponse<null>>(
         `/shops/${shopUid}/invites/${inviteUid}`,
-        { toast: { success: 'Invite cancelled', error: 'Unable to cancel invite' } },
+        {
+          toast: {
+            success: i18n.t('auth:toast.inviteCancelled'),
+            error: i18n.t('auth:toast.cancelInviteFailed'),
+          },
+        },
       );
       return response.data;
     },
@@ -144,7 +151,7 @@ export function useAcceptInvite() {
       const response = await axios.post<ApiResponse<AcceptInviteData>>(
         `/invites/${token}/accept`,
         body,
-        { toast: { error: 'Unable to accept invite' } },
+        { toast: { error: i18n.t('auth:toast.acceptInviteFailed') } },
       );
       return response.data;
     },

@@ -1,0 +1,103 @@
+{
+  "nav": {
+    "overview": "Overview",
+    "organizations": "Organizations",
+    "users": "Users",
+    "open": "Open navigation",
+    "close": "Close navigation"
+  },
+  "badge": "Admin",
+  "platformAdmin": "Platform admin",
+  "superuser": "Superuser",
+  "signOut": "Sign out",
+  "status": {
+    "all": "All statuses",
+    "pending": "Pending review",
+    "active": "Active",
+    "rejected": "Rejected",
+    "suspended": "Suspended",
+    "removed": "Removed"
+  },
+  "documentTypes": {
+    "owner_nid": "Owner's NID",
+    "trade_license": "Trade license",
+    "tin_certificate": "TIN certificate",
+    "other": "Other document"
+  },
+  "overview": {
+    "welcome": "Welcome back, {{name}}",
+    "welcomeFallback": "there",
+    "description": "Platform-wide shop and account counts.",
+    "loadError": "Unable to load platform stats.",
+    "pendingReview": "Pending review",
+    "activeShops": "Active shops",
+    "totalUsers": "Total users",
+    "superusers": "Superusers",
+    "shopsByStatus": "Shops by status"
+  },
+  "shops": {
+    "title": "Organizations",
+    "description": "Review new shops and manage the lifecycle of every organization on the platform.",
+    "searchPlaceholder": "Search by shop or owner",
+    "loadError": "Unable to load shops.",
+    "emptyTitle": "No shops found",
+    "emptyDescription": "Try a different search or status filter.",
+    "colShop": "Shop",
+    "colOwner": "Owner",
+    "colSubmitted": "Submitted"
+  },
+  "users": {
+    "title": "Users",
+    "description": "Every account on the platform.",
+    "searchPlaceholder": "Search by name or phone",
+    "loadError": "Unable to load users.",
+    "emptyTitle": "No users found",
+    "emptyDescription": "Try a different search.",
+    "colOrganizations": "Organizations",
+    "colLastLogin": "Last login",
+    "deactivated": "Deactivated"
+  },
+  "shopDetail": {
+    "loadError": "Unable to load this shop.",
+    "previouslyRejected": "Previously rejected: {{reason}}",
+    "owner": "Owner",
+    "unknown": "Unknown",
+    "contact": "Contact",
+    "documents": "Submitted documents",
+    "noDocuments": "No documents submitted yet.",
+    "staff": "Staff",
+    "noStaff": "No staff on this shop yet.",
+    "reason": "Reason (shown to the owner)",
+    "confirmReject": "Confirm rejection",
+    "rejecting": "Rejecting…",
+    "approve": "Approve",
+    "approving": "Approving…",
+    "reject": "Reject",
+    "suspend": "Suspend",
+    "suspending": "Suspending…",
+    "reactivate": "Reactivate",
+    "reactivating": "Reactivating…",
+    "remove": "Remove",
+    "removing": "Removing…"
+  },
+  "userDetail": {
+    "loadError": "Unable to load this user.",
+    "lastLogin": "Last login",
+    "joined": "Joined",
+    "organizations": "Organizations",
+    "noOrganizations": "Not a member of any shop.",
+    "deactivate": "Deactivate account",
+    "activate": "Activate account",
+    "deactivating": "Deactivating…",
+    "activating": "Activating…"
+  },
+  "toast": {
+    "approveError": "Unable to approve this shop",
+    "rejectError": "Unable to reject this shop",
+    "suspendError": "Unable to suspend this shop",
+    "reactivateError": "Unable to reactivate this shop",
+    "removeError": "Unable to remove this shop",
+    "activateError": "Unable to activate this account",
+    "deactivateError": "Unable to deactivate this account"
+  }
+}

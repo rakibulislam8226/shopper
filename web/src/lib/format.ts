@@ -1,3 +1,5 @@
+import i18n, { currentLanguage } from '@/i18n';
+
 /**
  * Display-only formatters — never used for further arithmetic. Money stays a
  * string end-to-end (see `MemberPublic.total_sales` in
@@ -15,23 +17,42 @@ export function formatCurrency(amount: string): string {
   return `৳${CURRENCY_FORMATTER.format(Number(amount))}`;
 }
 
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
+/**
+ * Dates follow the interface language: Bangla month names in Bangla, with
+ * Latin digits in both languages so figures read the same everywhere.
+ */
+function locale(): string {
+  return currentLanguage() === 'bn' ? 'bn-BD-u-nu-latn' : 'en-GB';
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function dateFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale()}|${JSON.stringify(options)}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale(), options);
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
 
 /** An ISO timestamp for display, or "Never" for a null one (e.g. no login yet). */
 export function formatDateTime(iso: string | null): string {
-  return iso ? DATE_TIME_FORMATTER.format(new Date(iso)) : 'Never';
+  return iso
+    ? dateFormatter({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
+    : i18n.t('common:never');
 }
-
-const DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 /** A `YYYY-MM-DD` calendar date for display, read as local — not UTC midnight,
  * which would show the previous day west of Greenwich. */
 export function formatDate(isoDate: string): string {
   const [year = 0, month = 1, day = 1] = isoDate.split('-').map(Number);
-  return DATE_FORMATTER.format(new Date(year, month - 1, day));
+  return dateFormatter({ dateStyle: 'medium' }).format(new Date(year, month - 1, day));
+}
+
+/** Any Intl date format in the interface language (charts, short labels). */
+export function formatDateWith(date: Date, options: Intl.DateTimeFormatOptions): string {
+  return dateFormatter(options).format(date);
 }
 
 /** Today as `YYYY-MM-DD` in local time — the value an `<input type="date">` uses. */

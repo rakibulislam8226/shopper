@@ -1,0 +1,74 @@
+{
+  "title": "অডিট লগ",
+  "description": "আপনার দোকানে কে কখন কী করেছে।",
+  "noShop": {
+    "title": "কোনো সক্রিয় দোকান নেই",
+    "description": "ইতিহাস দেখতে সুইচার থেকে একটি দোকান বেছে নিন।"
+  },
+  "ownerOnly": {
+    "title": "শুধু মালিকের জন্য",
+    "description": "অডিট লগ শুধু দোকানের মালিকের জন্য — এখানে ম্যানেজারসহ সবার কাজ লেখা থাকে।"
+  },
+  "everyone": "সবাই",
+  "everything": "সবকিছু",
+  "loadError": "অডিট লগ লোড করা যায়নি।",
+  "empty": {
+    "title": "কিছু লেখা নেই",
+    "description": "এই ফিল্টারে কোনো পরিবর্তন মেলেনি। আরও লম্বা সময় বেছে নিন।"
+  },
+  "platformAdmin": "প্ল্যাটফর্ম অ্যাডমিন",
+  "categories": {
+    "product": "পণ্য",
+    "inventory": "ইনভেন্টরি",
+    "sale": "বিক্রি",
+    "purchase": "ক্রয়",
+    "expense": "খরচ",
+    "member": "স্টাফ",
+    "shop": "দোকান"
+  },
+  "fields": {
+    "min_price": "সর্বনিম্ন দাম",
+    "unit_cost": "ইউনিট খরচ",
+    "carry_cost": "বহন খরচ",
+    "other_cost": "অন্যান্য খরচ",
+    "is_active": "সক্রিয়",
+    "paid_to": "যাকে দেওয়া হয়েছে",
+    "purchased_at": "কেনার তারিখ",
+    "document_type": "ডকুমেন্ট",
+    "new_account": "নতুন অ্যাকাউন্ট"
+  },
+  "actions": {
+    "product_created": "পণ্য যোগ করেছেন: {{subject}}",
+    "product_updated": "পণ্য এডিট করেছেন: {{subject}}",
+    "product_activated": "পণ্য সক্রিয় করেছেন: {{subject}}",
+    "product_deactivated": "পণ্য নিষ্ক্রিয় করেছেন: {{subject}}",
+    "product_image_updated": "{{subject}}-এর ছবি বদলেছেন",
+    "product_category_created": "পণ্যের ক্যাটাগরি তৈরি করেছেন: {{subject}}",
+    "inventory_stock_in": "{{subject}}-এর {{qty}} স্টকে যোগ করেছেন",
+    "inventory_stock_out": "{{subject}}-এর {{qty}} স্টক থেকে সরিয়েছেন",
+    "inventory_batch_adjusted": "{{subject}}-এর একটি ব্যাচ অ্যাডজাস্ট করেছেন",
+    "sale_recorded_one": "{{total}} টাকার বিক্রি লিখেছেন ({{count}}টি পণ্য)",
+    "sale_recorded_other": "{{total}} টাকার বিক্রি লিখেছেন ({{count}}টি পণ্য)",
+    "sale_returned": "ক্রেতার কাছ থেকে {{subject}}-এর {{qty}} ফেরত নিয়েছেন",
+    "purchase_returned": "সরবরাহকারীকে {{subject}}-এর {{qty}} ফেরত দিয়েছেন",
+    "expense_created": "খরচ যোগ করেছেন: {{category}}, {{amount}}",
+    "expense_updated": "একটি খরচ এডিট করেছেন",
+    "expense_deleted": "খরচ মুছেছেন: {{category}}, {{amount}}",
+    "expense_category_created": "খরচের ক্যাটাগরি তৈরি করেছেন: {{subject}}",
+    "member_added": "{{subject}}-কে {{role}} হিসেবে যোগ করেছেন",
+    "member_role_changed": "{{subject}}-এর ভূমিকা {{from}} থেকে {{to}} করেছেন",
+    "member_invited": "{{subject}}-কে {{role}} হিসেবে আমন্ত্রণ জানিয়েছেন",
+    "member_invite_resent": "{{subject}}-কে নতুন আমন্ত্রণ লিংক পাঠিয়েছেন",
+    "member_invite_cancelled": "{{subject}}-এর আমন্ত্রণ বাতিল করেছেন",
+    "member_joined": "{{subject}} আমন্ত্রণ লিংক দিয়ে {{role}} হিসেবে যোগ দিয়েছেন",
+    "member_removed": "{{subject}}-কে দোকান থেকে সরিয়েছেন",
+    "shop_profile_updated": "দোকানের প্রোফাইল এডিট করেছেন",
+    "shop_logo_updated": "দোকানের লোগো বদলেছেন",
+    "shop_document_uploaded": "দোকানের একটি ডকুমেন্ট আপলোড করেছেন",
+    "shop_approved": "দোকান অনুমোদন করেছেন",
+    "shop_rejected": "দোকান প্রত্যাখ্যান করেছেন",
+    "shop_suspended": "দোকান স্থগিত করেছেন",
+    "shop_reactivated": "দোকান আবার চালু করেছেন",
+    "shop_removed": "দোকান সরিয়েছেন"
+  }
+}

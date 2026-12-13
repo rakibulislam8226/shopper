@@ -1,11 +1,15 @@
 import { useTheme } from '@app/ThemeProvider';
 import { SearchIcon } from '@components/ui/icons';
+import { changeLanguage, useLanguage } from '@lib/language';
 import { signOut } from '@lib/session';
 import { Command } from 'cmdk';
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+
+import { LANGUAGES } from '@/i18n';
 
 import { type NavItem } from './navigation';
 import { useVisibleNav } from './useVisibleNav';
@@ -46,6 +50,9 @@ export function CommandPalette({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useTranslation('nav');
+  const language = useLanguage();
+  const otherLanguage = LANGUAGES.find((option) => option.value !== language) ?? LANGUAGES[0];
   const navigate = useNavigate();
   const sections = useVisibleNav();
   const { resolved, setMode } = useTheme();
@@ -60,6 +67,8 @@ export function CommandPalette({
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [open, onOpenChange]);
+
+  const themeLabel = resolved === 'dark' ? t('palette.switchToLight') : t('palette.switchToDark');
 
   const run = (action: () => void) => {
     onOpenChange(false);
@@ -82,7 +91,7 @@ export function CommandPalette({
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Command menu"
+            aria-label={t('palette.label')}
             className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-edge-strong bg-elevated shadow-2xl shadow-black/40"
             initial={{ opacity: 0, scale: 0.97, y: -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -102,7 +111,7 @@ export function CommandPalette({
                 <SearchIcon className="h-4 w-4 shrink-0 text-text-faint" />
                 <Command.Input
                   autoFocus
-                  placeholder="Search pages and actions…"
+                  placeholder={t('palette.placeholder')}
                   className="h-13 w-full bg-transparent text-[0.9375rem] text-text-primary outline-none placeholder:text-text-faint"
                 />
                 <kbd className="shrink-0 rounded border border-edge-strong px-1.5 py-0.5 font-sans text-[0.6875rem] text-text-faint">
@@ -112,39 +121,49 @@ export function CommandPalette({
 
               <Command.List className="max-h-80 overflow-y-auto p-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-text-faint">
                 <Command.Empty className="px-3 py-8 text-center text-sm text-text-muted">
-                  No results.
+                  {t('palette.noResults')}
                 </Command.Empty>
 
-                <Command.Group heading="Pages">
+                <Command.Group heading={t('palette.pages')}>
                   {sections.flatMap((section) =>
                     leaves(section.items).map(({ item, parent }) => (
                       <Command.Item
                         key={item.path}
-                        value={`${parent ?? ''} ${item.label}`}
+                        value={`${parent ? t(parent) : ''} ${t(item.label)}`}
                         onSelect={() => run(() => void navigate(item.path ?? '/dashboard'))}
                         className={ITEM_CLASSES}
                       >
                         <ItemIcon>{item.icon}</ItemIcon>
-                        <span className="flex-1">{item.label}</span>
-                        {parent && <span className="text-xs text-text-faint">{parent}</span>}
+                        <span className="flex-1">{t(item.label)}</span>
+                        {parent && <span className="text-xs text-text-faint">{t(parent)}</span>}
                       </Command.Item>
                     )),
                   )}
                 </Command.Group>
 
-                <Command.Group heading="Actions">
+                <Command.Group heading={t('palette.actions')}>
                   <Command.Item
-                    value="theme toggle dark light mode"
+                    value={`theme toggle dark light mode ${themeLabel}`}
                     onSelect={() => run(() => setMode(resolved === 'dark' ? 'light' : 'dark'))}
                     className={ITEM_CLASSES}
                   >
                     <ItemIcon>
                       <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
                     </ItemIcon>
-                    Switch to {resolved === 'dark' ? 'light' : 'dark'} theme
+                    {themeLabel}
                   </Command.Item>
                   <Command.Item
-                    value="log out sign out"
+                    value={`language switch bangla english ${otherLanguage?.label ?? ''}`}
+                    onSelect={() => run(() => otherLanguage && changeLanguage(otherLanguage.value))}
+                    className={ITEM_CLASSES}
+                  >
+                    <ItemIcon>
+                      <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+                    </ItemIcon>
+                    {t('palette.switchLanguage', { language: otherLanguage?.label })}
+                  </Command.Item>
+                  <Command.Item
+                    value={`log out sign out ${t('account.logOut')}`}
                     onSelect={() =>
                       run(() => {
                         signOut();
@@ -156,7 +175,7 @@ export function CommandPalette({
                     <ItemIcon>
                       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
                     </ItemIcon>
-                    Log out
+                    {t('account.logOut')}
                   </Command.Item>
                 </Command.Group>
               </Command.List>

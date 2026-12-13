@@ -5,6 +5,7 @@ import { batchQrValue, batchShortCode } from '@lib/batchQr';
 import { formatCurrency, formatDate } from '@lib/format';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const MAX_COPIES = 500;
 
@@ -83,6 +84,7 @@ function printLabels(batch: InventoryBatch, qrUrl: string, copies: number) {
  * UID, which never changes, so a printed label never goes stale.
  */
 export function BatchQrCard({ batch }: { batch: InventoryBatch }) {
+  const { t } = useTranslation('inventory');
   const qrUrl = useQrDataUrl(batchQrValue(batch.uid));
   const [copies, setCopies] = useState('1');
   const copyCount = Math.min(MAX_COPIES, Math.max(1, Math.floor(Number(copies)) || 1));
@@ -94,7 +96,7 @@ export function BatchQrCard({ batch }: { batch: InventoryBatch }) {
           {qrUrl ? (
             <img
               src={qrUrl}
-              alt={`QR code for this ${batch.product.name} batch`}
+              alt={t('qr.alt', { name: batch.product.name })}
               className="h-36 w-36"
             />
           ) : (
@@ -107,13 +109,13 @@ export function BatchQrCard({ batch }: { batch: InventoryBatch }) {
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <p className="text-sm text-text-muted">
-          Stick this on the items from this batch. At checkout, scan it to add the product
-          {batch.sale_price ? ` at ${formatCurrency(batch.sale_price)}` : ''} straight to the sale.
-          The code never changes.
+          {batch.sale_price
+            ? t('qr.helpWithPrice', { price: formatCurrency(batch.sale_price) })
+            : t('qr.help')}
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-28">
-            <NumberField label="Labels" value={copies} onChange={setCopies} integer />
+            <NumberField label={t('qr.labels')} value={copies} onChange={setCopies} integer />
           </div>
           <Button
             type="button"
@@ -121,7 +123,7 @@ export function BatchQrCard({ batch }: { batch: InventoryBatch }) {
             disabled={!qrUrl}
             onClick={() => qrUrl && printLabels(batch, qrUrl, copyCount)}
           >
-            Print labels
+            {t('qr.print')}
           </Button>
           {qrUrl && (
             <a
@@ -129,7 +131,7 @@ export function BatchQrCard({ batch }: { batch: InventoryBatch }) {
               download={`${batch.product.name}-${batchShortCode(batch.uid)}.png`}
               className="inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-text-secondary hover:bg-panel hover:text-text-primary"
             >
-              Download
+              {t('qr.download')}
             </a>
           )}
         </div>

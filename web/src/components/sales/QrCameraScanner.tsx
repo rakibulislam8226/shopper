@@ -1,6 +1,9 @@
 import { Button } from '@components/ui/Button';
 import { CloseIcon } from '@components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import i18n from '@/i18n';
 
 /** The same code seen again within this window is the same item still in view. */
 const REPEAT_GUARD_MS = 2000;
@@ -8,12 +11,11 @@ const SCAN_INTERVAL_MS = 200;
 
 function cameraErrorMessage(error: unknown): string {
   const name = error instanceof DOMException ? error.name : '';
-  if (name === 'NotAllowedError')
-    return 'Camera access was blocked. Allow it in the browser and try again.';
+  if (name === 'NotAllowedError') return i18n.t('sales:camera.blocked');
   if (name === 'NotFoundError' || name === 'OverconstrainedError')
-    return 'No camera found on this device.';
-  if (name === 'NotReadableError') return 'The camera is in use by another app.';
-  return 'Unable to start the camera.';
+    return i18n.t('sales:camera.notFound');
+  if (name === 'NotReadableError') return i18n.t('sales:camera.inUse');
+  return i18n.t('sales:camera.unable');
 }
 
 /**
@@ -27,6 +29,7 @@ export function QrCameraScanner({
   onScan: (value: string) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation('sales');
   const videoRef = useRef<HTMLVideoElement>(null);
   const onScanRef = useRef(onScan);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +47,7 @@ export function QrCameraScanner({
 
     const start = async () => {
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-        throw new Error('The camera needs a secure (https) connection.');
+        throw new Error(i18n.t('sales:camera.secure'));
       }
       const [{ createQrDetector }, media] = await Promise.all([
         import('@lib/qrDetector'),
@@ -114,14 +117,14 @@ export function QrCameraScanner({
       )}
       {(starting || error) && (
         <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-6 text-center text-sm text-white">
-          {error ?? 'Starting camera…'}
+          {error ?? t('camera.starting')}
         </p>
       )}
       <Button
         type="button"
         variant="secondary"
         size="icon"
-        aria-label="Close camera"
+        aria-label={t('camera.close')}
         onClick={onClose}
         className="absolute top-2 right-2"
       >

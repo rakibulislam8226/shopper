@@ -1,0 +1,53 @@
+{
+  "title": "Expenses",
+  "description": "Rent, salaries, bills and other running costs.",
+  "noShop": {
+    "title": "No active shop",
+    "description": "Select a shop from the switcher to manage its expenses."
+  },
+  "forbidden": {
+    "title": "Owner or manager only",
+    "description": "Expenses are part of the shop's books. Ask the owner or a manager if you need to record one."
+  },
+  "allCategories": "All categories",
+  "totalSpent": "Total spent",
+  "expenseCount_one": "{{count}} expense",
+  "expenseCount_other": "{{count}} expenses",
+  "percentOfTotal": "{{percent}}% of total",
+  "add": "Add expense",
+  "edit": "Edit expense",
+  "loadError": "Unable to load expenses.",
+  "empty": {
+    "title": "No expenses found",
+    "description": "Try a different period or category, or add an expense."
+  },
+  "table": {
+    "category": "Category",
+    "description": "Description",
+    "paidTo": "Paid to",
+    "amount": "Amount",
+    "addedBy": "Added by"
+  },
+  "deleteTitle": "Delete expense?",
+  "deleteBody": "{{category}} · {{amount}} on {{date}} will be removed from every total.",
+  "deleting": "Deleting…",
+  "form": {
+    "category": "Category",
+    "categoryHint": "Search for one, or type a new name to create it (e.g. Rent, Salary, Electricity).",
+    "categoryPlaceholder": "Search or create a category…",
+    "amount": "Amount",
+    "date": "Date",
+    "staff": "Paid to staff member",
+    "noStaff": "Not a staff payment",
+    "description": "Description",
+    "descriptionPlaceholder": "Optional — e.g. December electricity bill"
+  },
+  "toast": {
+    "categoryError": "Unable to create category",
+    "updated": "Expense updated",
+    "recorded": "Expense recorded",
+    "saveError": "Unable to save expense",
+    "deleted": "Expense deleted",
+    "deleteError": "Unable to delete expense"
+  }
+}

@@ -49,7 +49,10 @@ def _safe_extension(filename: str | None, kind: UploadKind) -> str:
     ext = match.group(0).lower() if match else ""
     if ext not in _ALLOWED[kind]:
         allowed = ", ".join(sorted(_ALLOWED[kind]))
-        raise AppError(f"Unsupported file type: {ext or 'unknown'} (allowed: {allowed})")
+        raise AppError(
+            "Unsupported file type: {ext} (allowed: {allowed})",
+            params={"ext": ext or "unknown", "allowed": allowed},
+        )
     return ext
 
 
@@ -91,7 +94,10 @@ async def save_upload(file: UploadFile, *, subdir: str, kind: UploadKind = "docu
     if not body:
         raise AppError("Uploaded file is empty")
     if not _matches_extension(body[:16], extension):
-        raise AppError(f"The file content doesn't match its {extension} extension")
+        raise AppError(
+            "The file content doesn't match its {extension} extension",
+            params={"extension": extension},
+        )
 
     directory = Path(settings.media_local_upload_dir) / subdir
     filename = f"{uuid.uuid4()}{extension}"

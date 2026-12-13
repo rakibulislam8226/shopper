@@ -6,9 +6,11 @@ import { LockIcon, PhoneIcon } from '@components/ui/icons';
 import { startSession } from '@lib/session';
 import { useAuthStore, useIsAuthenticated } from '@stores/auth';
 import { type FormEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 
 export function AdminLoginPage() {
+  const { t } = useTranslation('auth');
   const navigate = useNavigate();
   const isAuthenticated = useIsAuthenticated();
   const isSuperuser = useAuthStore((state) => state.isSuperuser);
@@ -36,10 +38,10 @@ export function AdminLoginPage() {
   };
 
   return (
-    <AuthShell title="Admin sign in" subtitle="Platform administration">
+    <AuthShell title={t('admin.title')} subtitle={t('admin.subtitle')}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <AuthInput
-          label="Phone number"
+          label={t('fields.phone')}
           icon={<PhoneIcon />}
           type="tel"
           name="phone"
@@ -47,11 +49,11 @@ export function AdminLoginPage() {
           onChange={(event) => setPhone(event.target.value)}
           required
           autoComplete="tel"
-          placeholder="01XXXXXXXXX"
+          placeholder={t('placeholders.phone')}
         />
 
         <AuthInput
-          label="Password"
+          label={t('fields.password')}
           icon={<LockIcon />}
           type="password"
           name="password"
@@ -67,9 +69,9 @@ export function AdminLoginPage() {
           size="lg"
           fullWidth
           isLoading={login.isPending}
-          loadingText="Signing in…"
+          loadingText={t('signIn.submitting')}
         >
-          Sign in
+          {t('signIn.submit')}
         </Button>
       </form>
     </AuthShell>

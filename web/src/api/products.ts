@@ -4,6 +4,8 @@ import { axios } from '@plugins/axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import i18n from '@/i18n';
+
 import { type MembershipRole } from './memberships';
 import { type ApiResponse, type PaginationMeta } from './types';
 
@@ -69,7 +71,7 @@ export function useCreateCategory() {
       const response = await axios.post<ApiResponse<ProductCategory>>(
         `/shops/${shopUid}/products/categories`,
         { name },
-        { toast: { error: 'Unable to create category' } },
+        { toast: { error: i18n.t('products:toast.createCategoryError') } },
       );
       return response.data;
     },
@@ -192,7 +194,7 @@ export function useCreateProduct() {
   return useMutation<ApiResponse<Product>, ApiErrorResponse, CreateProductPayload>({
     mutationFn: async ({ shopUid, ...body }) => {
       const response = await axios.post<ApiResponse<Product>>(`/shops/${shopUid}/products`, body, {
-        toast: { error: 'Unable to create product' },
+        toast: { error: i18n.t('products:toast.createError') },
       });
       return response.data;
     },
@@ -213,7 +215,7 @@ export function useUpdateProduct() {
       const response = await axios.patch<ApiResponse<Product>>(
         `/shops/${shopUid}/products/${productUid}`,
         body,
-        { toast: { error: 'Unable to update product' } },
+        { toast: { error: i18n.t('products:toast.updateError') } },
       );
       return response.data;
     },
@@ -236,7 +238,13 @@ export function useSetProductActive() {
       const response = await axios.post<ApiResponse<Product>>(
         `/shops/${shopUid}/products/${productUid}/${active ? 'activate' : 'deactivate'}`,
         {},
-        { toast: { error: `Unable to ${active ? 'activate' : 'deactivate'} this product` } },
+        {
+          toast: {
+            error: active
+              ? i18n.t('products:toast.activateError')
+              : i18n.t('products:toast.deactivateError'),
+          },
+        },
       );
       return response.data;
     },
@@ -261,7 +269,7 @@ export function useUploadProductImage() {
       const response = await axios.post<ApiResponse<Product>>(
         `/shops/${shopUid}/products/${productUid}/image`,
         form,
-        { toast: { error: 'Unable to upload image' } },
+        { toast: { error: i18n.t('products:toast.imageError') } },
       );
       return response.data;
     },

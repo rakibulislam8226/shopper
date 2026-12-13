@@ -3,6 +3,7 @@ import { SearchIcon } from '@components/ui/icons';
 import { useAuthStore } from '@stores/auth';
 import { useUiStore } from '@stores/ui';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
 
 import { CommandPalette } from './CommandPalette';
@@ -24,6 +25,7 @@ const RAIL_WIDTH = 'lg:w-16';
  * UI store and survives reloads.
  */
 export function DashboardLayout() {
+  const { t } = useTranslation('nav');
   // Closed by `onNavigate` on every link inside it, so a route change never
   // leaves the drawer hanging open.
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -52,8 +54,8 @@ export function DashboardLayout() {
           variant="secondary"
           size="icon"
           onClick={toggleSidebar}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={collapsed ? t('layout.expandSidebar') : t('layout.collapseSidebar')}
+          title={collapsed ? t('layout.expandSidebar') : t('layout.collapseSidebar')}
           aria-expanded={!collapsed}
           className="absolute top-13 right-0 z-40 h-8 w-8 translate-x-1/2 rounded-lg border-edge-strong bg-elevated shadow-lg"
         >
@@ -66,7 +68,7 @@ export function DashboardLayout() {
         <div className="lg:hidden">
           <button
             type="button"
-            aria-label="Close navigation"
+            aria-label={t('layout.closeNavigation')}
             onClick={() => setDrawerOpen(false)}
             className="fixed inset-0 z-40 cursor-default bg-scrim backdrop-blur-sm"
           />
@@ -87,7 +89,7 @@ export function DashboardLayout() {
             variant="secondary"
             size="icon"
             onClick={() => setDrawerOpen(true)}
-            aria-label="Open navigation"
+            aria-label={t('layout.openNavigation')}
             className="lg:hidden"
           >
             <svg
@@ -109,7 +111,7 @@ export function DashboardLayout() {
             className="flex h-9 w-full max-w-sm items-center gap-2.5 rounded-lg border border-edge-strong bg-inset px-3 text-sm text-text-faint shadow-xs transition-colors hover:border-text-faint/40 hover:text-text-muted"
           >
             <SearchIcon className="h-4 w-4 shrink-0" />
-            <span className="flex-1 text-left">Search or jump to…</span>
+            <span className="flex-1 text-left">{t('layout.searchOrJump')}</span>
             <kbd className="hidden rounded border border-edge-strong px-1.5 py-0.5 font-sans text-[0.6875rem] sm:inline-block">
               Ctrl K
             </kbd>
@@ -119,7 +121,7 @@ export function DashboardLayout() {
 
           <span className="hidden items-center gap-2 rounded-full border border-edge-strong bg-panel px-3 py-1 text-xs text-text-muted sm:inline-flex">
             <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
-            Preview build
+            {t('layout.previewBuild')}
           </span>
         </header>
 

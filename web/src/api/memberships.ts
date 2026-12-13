@@ -2,6 +2,8 @@ import { type ApiErrorResponse } from '@lib/apiErrors';
 import { axios } from '@plugins/axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import i18n from '@/i18n';
+
 import { type ApiResponse, type PaginationMeta } from './types';
 
 /** Mirrors `MembershipRole` in `app/db/enums.py`. */
@@ -125,7 +127,7 @@ export function useAddEmployee() {
       const response = await axios.post<ApiResponse<AddEmployeeData>>(
         `/shops/${shopUid}/members`,
         body,
-        { toast: { error: 'Unable to add employee' } },
+        { toast: { error: i18n.t('employees:toast.addError') } },
       );
       return response.data;
     },
@@ -155,7 +157,7 @@ export function useUpdateMemberRole() {
       const response = await axios.patch<ApiResponse<Employee>>(
         `/shops/${shopUid}/members/${userUid}`,
         { role },
-        { toast: { error: 'Unable to update role' } },
+        { toast: { error: i18n.t('employees:toast.roleError') } },
       );
       return response.data;
     },
@@ -183,7 +185,7 @@ export function useRemoveMember() {
     mutationFn: async ({ shopUid, userUid }: RemoveMemberPayload) => {
       const response = await axios.delete<ApiResponse<null>>(
         `/shops/${shopUid}/members/${userUid}`,
-        { toast: { error: 'Unable to remove member' } },
+        { toast: { error: i18n.t('employees:toast.removeError') } },
       );
       return response.data;
     },

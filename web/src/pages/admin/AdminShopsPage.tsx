@@ -11,30 +11,29 @@ import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { formatDateTime } from '@lib/format';
 import { useDebouncedValue } from '@lib/useDebouncedValue';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 const PAGE_SIZE = 10;
 const MIN_SEARCH_LENGTH = 2;
 
-const STATUS_FILTER_OPTIONS: SelectOption<Shop['status'] | 'all'>[] = [
-  { value: 'all', label: 'All statuses' },
-  { value: 'pending', label: 'Pending review' },
-  { value: 'active', label: 'Active' },
-  { value: 'rejected', label: 'Rejected' },
-  { value: 'suspended', label: 'Suspended' },
-  { value: 'removed', label: 'Removed' },
-];
+const STATUS_VALUES: Shop['status'][] = ['pending', 'active', 'rejected', 'suspended', 'removed'];
 
-const STATUS_COPY: Record<Shop['status'], { label: string; tone: StatusTone }> = {
-  pending: { label: 'Pending review', tone: 'neutral' },
-  active: { label: 'Active', tone: 'positive' },
-  rejected: { label: 'Rejected', tone: 'negative' },
-  suspended: { label: 'Suspended', tone: 'negative' },
-  removed: { label: 'Removed', tone: 'negative' },
+const STATUS_TONE: Record<Shop['status'], StatusTone> = {
+  pending: 'neutral',
+  active: 'positive',
+  rejected: 'negative',
+  suspended: 'negative',
+  removed: 'negative',
 };
 
 export function AdminShopsPage() {
+  const { t } = useTranslation('admin');
   const navigate = useNavigate();
+  const statusFilterOptions: SelectOption<Shop['status'] | 'all'>[] = [
+    { value: 'all', label: t('status.all') },
+    ...STATUS_VALUES.map((value) => ({ value, label: t(`status.${value}`) })),
+  ];
   const [statusFilter, setStatusFilter] = useState<Shop['status'] | 'all'>('all');
   const [searchInput, setSearchInput] = useState('');
   const [page, setPage] = useState(1);
@@ -51,10 +50,7 @@ export function AdminShopsPage() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader
-        title="Organizations"
-        description="Review new shops and manage the lifecycle of every organization on the platform."
-      />
+      <PageHeader title={t('shops.title')} description={t('shops.description')} />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
@@ -65,7 +61,7 @@ export function AdminShopsPage() {
               setPage(1);
             }}
             loading={isFetching && searchInput.trim() !== ''}
-            placeholder="Search by shop or owner"
+            placeholder={t('shops.searchPlaceholder')}
           />
         </div>
 
@@ -77,13 +73,13 @@ export function AdminShopsPage() {
               setStatusFilter(value);
               setPage(1);
             }}
-            options={STATUS_FILTER_OPTIONS}
+            options={statusFilterOptions}
           />
         </div>
       </div>
 
       {isError ? (
-        <p className="text-sm text-rose-400">Unable to load shops.</p>
+        <p className="text-sm text-rose-400">{t('shops.loadError')}</p>
       ) : isLoading && !data ? (
         <TableSkeleton />
       ) : (
@@ -106,10 +102,10 @@ function ShopsTable({
   shops: AdminShopSummary[];
   onOpen: (shopUid: string) => void;
 }) {
+  const { t } = useTranslation('admin');
+
   if (shops.length === 0) {
-    return (
-      <EmptySection title="No shops found" description="Try a different search or status filter." />
-    );
+    return <EmptySection title={t('shops.emptyTitle')} description={t('shops.emptyDescription')} />;
   }
 
   return (
@@ -117,15 +113,14 @@ function ShopsTable({
       <table className="w-full min-w-170 text-left text-sm">
         <thead>
           <tr className="border-b border-edge-strong text-xs text-text-muted">
-            <th className="px-4 py-3 font-medium">Shop</th>
-            <th className="px-4 py-3 font-medium">Owner</th>
-            <th className="px-4 py-3 font-medium">Status</th>
-            <th className="px-4 py-3 font-medium">Submitted</th>
+            <th className="px-4 py-3 font-medium">{t('shops.colShop')}</th>
+            <th className="px-4 py-3 font-medium">{t('shops.colOwner')}</th>
+            <th className="px-4 py-3 font-medium">{t('common:status')}</th>
+            <th className="px-4 py-3 font-medium">{t('shops.colSubmitted')}</th>
           </tr>
         </thead>
         <tbody>
           {shops.map(({ shop, owner }) => {
-            const status = STATUS_COPY[shop.status];
             return (
               <tr
                 key={shop.uid}
@@ -148,7 +143,7 @@ function ShopsTable({
                   <p className="truncate text-xs text-text-muted">{owner?.phone ?? ''}</p>
                 </td>
                 <td className="px-4 py-3">
-                  <StatusPill label={status.label} tone={status.tone} />
+                  <StatusPill label={t(`status.${shop.status}`)} tone={STATUS_TONE[shop.status]} />
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap text-text-muted">
                   {formatDateTime(shop.created_at)}

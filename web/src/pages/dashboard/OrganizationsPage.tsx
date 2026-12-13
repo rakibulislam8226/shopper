@@ -4,20 +4,15 @@ import { Button } from '@components/ui/Button';
 import { PageSkeleton } from '@components/ui/Skeleton';
 import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { useAuthStore } from '@stores/auth';
+import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 
-const ROLE_LABEL: Record<MyShop['role'], string> = {
-  owner: 'Owner',
-  manager: 'Manager',
-  salesman: 'Staff',
-};
-
-const STATUS_COPY: Record<MyShop['status'], { label: string; tone: StatusTone }> = {
-  active: { label: 'Active', tone: 'positive' },
-  pending: { label: 'Under review', tone: 'neutral' },
-  suspended: { label: 'Suspended', tone: 'negative' },
-  rejected: { label: 'Rejected', tone: 'negative' },
-  removed: { label: 'Removed', tone: 'negative' },
+const STATUS_TONE: Record<MyShop['status'], StatusTone> = {
+  active: 'positive',
+  pending: 'neutral',
+  suspended: 'negative',
+  rejected: 'negative',
+  removed: 'negative',
 };
 
 /**
@@ -26,6 +21,7 @@ const STATUS_COPY: Record<MyShop['status'], { label: string; tone: StatusTone }>
  * back to the dashboard.
  */
 export function OrganizationsPage() {
+  const { t } = useTranslation('settings');
   const navigate = useNavigate();
   const activeShopUid = useAuthStore((state) => state.activeShopUid);
   const { data, isLoading, isError } = useMyShops();
@@ -35,30 +31,33 @@ export function OrganizationsPage() {
     return <PageSkeleton />;
   }
   if (isError) {
-    return <p className="mx-auto max-w-4xl text-sm text-rose-400">Unable to load your shops.</p>;
+    return (
+      <p className="mx-auto max-w-4xl text-sm text-rose-400">{t('organizations.loadError')}</p>
+    );
   }
   if ((data?.shops.length ?? 0) < 2) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader
-        title="Organizations"
-        description="The shops you work in. Switch to one to see and manage its data."
-      />
+      <PageHeader title={t('organizations.title')} description={t('organizations.description')} />
       <ul className="divide-y divide-edge-strong rounded-2xl border border-edge-strong bg-card">
         {data?.shops.map((shop) => {
           const isCurrent = shop.uid === activeShopUid;
-          const status = STATUS_COPY[shop.status];
           return (
             <li key={shop.uid} className="flex flex-wrap items-center gap-4 px-5 py-4">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium text-text-primary">{shop.name}</p>
-                <p className="text-xs text-text-muted">Your role: {ROLE_LABEL[shop.role]}</p>
+                <p className="text-xs text-text-muted">
+                  {t('organizations.yourRole', { role: t(`common:roles.${shop.role}`) })}
+                </p>
               </div>
-              <StatusPill label={status.label} tone={status.tone} />
+              <StatusPill
+                label={t(`organizations.status.${shop.status}`)}
+                tone={STATUS_TONE[shop.status]}
+              />
               {isCurrent ? (
                 <span className="w-24 text-center text-sm font-medium text-brand-text">
-                  Current
+                  {t('organizations.current')}
                 </span>
               ) : (
                 <Button
@@ -67,10 +66,10 @@ export function OrganizationsPage() {
                   className="w-24"
                   disabled={shop.status !== 'active' || isPending}
                   isLoading={isPending && pendingUid === shop.uid}
-                  loadingText="Switching…"
+                  loadingText={t('organizations.switching')}
                   onClick={() => switchTo(shop.uid, () => void navigate('/dashboard'))}
                 >
-                  Switch
+                  {t('organizations.switch')}
                 </Button>
               )}
             </li>

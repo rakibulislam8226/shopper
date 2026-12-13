@@ -103,7 +103,8 @@ async def enforce_rate_limit(request: Request) -> None:
         ttl_ms = await redis_client.pttl(key)
         retry_after = max(1, math.ceil(ttl_ms / 1000)) if ttl_ms > 0 else config.seconds
         raise AppError(
-            detail=f"Too many requests. Try again in {retry_after}s.",
+            detail="Too many requests. Try again in {seconds}s.",
+            params={"seconds": retry_after},
             status_code=429,
             headers={"Retry-After": str(retry_after)},
         )

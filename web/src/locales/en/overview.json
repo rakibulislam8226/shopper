@@ -1,0 +1,57 @@
+{
+  "welcome": "Welcome back, {{name}}",
+  "welcomeNoName": "Welcome back, there",
+  "description": "Your shop's sales and stock at a glance.",
+  "noShop": {
+    "title": "No active shop",
+    "description": "Select a shop from the switcher to see its numbers."
+  },
+  "loadError": "Unable to load the overview.",
+  "period": {
+    "today": "today",
+    "lastDays_one": "in the last {{count}} day",
+    "lastDays_other": "in the last {{count}} days"
+  },
+  "salesmanNote": "Sales figures show the sales you recorded.",
+  "metrics": {
+    "netSales": "Net sales",
+    "netSalesHint": "{{gross}} gross − {{refunds}} refunds",
+    "sales": "Sales",
+    "salesHint_one": "{{count}} unit sold {{period}}",
+    "salesHint_other": "{{count}} units sold {{period}}",
+    "grossProfit": "Gross profit",
+    "grossProfitHint": "After {{cost}} cost of goods",
+    "averageSale": "Average sale",
+    "averageSaleHint": "Net sales per sale row",
+    "lowStock": "Low stock items",
+    "lowStockHint_one": "Active products at or below {{count}} unit",
+    "lowStockHint_other": "Active products at or below {{count}} units"
+  },
+  "recentSales": "Recent sales",
+  "dailyNetSales": "Daily net sales",
+  "viewSales": "View sales",
+  "noSalesPeriod": "No sales {{period}}.",
+  "lowStockTitle": "Low stock",
+  "inventory": "Inventory",
+  "topProducts": "Top products {{period}}",
+  "snapshot": {
+    "title": "Shop snapshot",
+    "expenses": "Expenses {{period}}",
+    "netProfit": "Net profit (after expenses)",
+    "stockValue": "Stock value (at cost)",
+    "activeStaff": "Active staff",
+    "timeZone": "Time zone"
+  },
+  "noSalesYet": "No sales recorded yet.",
+  "allStocked_one": "Every active product is above {{count}} unit.",
+  "allStocked_other": "Every active product is above {{count}} units.",
+  "outOfStock": "Out of stock",
+  "unitsLeft": "{{quantity}} {{unit}} left",
+  "more": "+{{count}} more",
+  "noProductsSold": "No products sold yet.",
+  "chart": {
+    "net": "{{amount}} net",
+    "salesCount_one": "{{count}} sale",
+    "salesCount_other": "{{count}} sales"
+  }
+}

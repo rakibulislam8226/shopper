@@ -277,7 +277,8 @@ async def accept_invite(
     if user is None:
         if len(payload.password) < _MIN_PASSWORD_LENGTH:
             raise AppError(
-                f"Password must be at least {_MIN_PASSWORD_LENGTH} characters",
+                "Password must be at least {length} characters",
+                params={"length": _MIN_PASSWORD_LENGTH},
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 field="password",
             )

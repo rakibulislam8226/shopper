@@ -3,18 +3,20 @@ import { CheckIcon, ChevronDownIcon } from '@components/ui/icons';
 import { cn } from '@lib/cn';
 import { useAuthStore } from '@stores/auth';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
-const ROLE_LABEL: Record<MyShop['role'], string> = {
-  owner: 'Owner',
-  manager: 'Manager',
-  salesman: 'Staff',
+/** Translation keys; resolved at render so a language switch applies. */
+const ROLE_KEY: Record<MyShop['role'], string> = {
+  owner: 'common:roles.owner',
+  manager: 'common:roles.manager',
+  salesman: 'common:roles.salesman',
 };
 
-const STATUS_LABEL: Partial<Record<MyShop['status'], string>> = {
-  pending: 'Under review',
-  suspended: 'Suspended',
-  rejected: 'Rejected',
+const STATUS_KEY: Partial<Record<MyShop['status'], string>> = {
+  pending: 'shop.status.pending',
+  suspended: 'shop.status.suspended',
+  rejected: 'shop.status.rejected',
 };
 
 function ShopAvatar({ shop, size = 'md' }: { shop: MyShop | undefined; size?: 'sm' | 'md' }) {
@@ -54,6 +56,7 @@ export function ShopSwitcher({
   collapsed?: boolean;
   onSwitched?: () => void;
 }) {
+  const { t } = useTranslation('nav');
   const navigate = useNavigate();
   const activeShopUid = useAuthStore((state) => state.activeShopUid);
   const { data } = useMyShops();
@@ -99,7 +102,7 @@ export function ShopSwitcher({
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title={collapsed ? (current?.name ?? 'Switch shop') : undefined}
+        title={collapsed ? (current?.name ?? t('shop.switchShop')) : undefined}
         className={cn(
           'flex w-full cursor-pointer items-center rounded-xl border border-edge-strong bg-inset text-left transition-colors hover:bg-panel',
           collapsed ? 'justify-center p-1.5' : 'gap-3 px-2.5 py-2',
@@ -107,15 +110,15 @@ export function ShopSwitcher({
       >
         <ShopAvatar shop={current} size={collapsed ? 'sm' : 'md'} />
         {collapsed ? (
-          <span className="sr-only">Switch shop</span>
+          <span className="sr-only">{t('shop.switchShop')}</span>
         ) : (
           <>
             <span className="min-w-0 flex-1">
               <span className="block text-[11px] font-medium tracking-wide text-text-muted uppercase">
-                Shop
+                {t('shop.shop')}
               </span>
               <span className="block truncate text-sm font-semibold text-text-primary">
-                {current?.name ?? 'Choose a shop'}
+                {current?.name ?? t('shop.chooseShop')}
               </span>
             </span>
             <ChevronDownIcon
@@ -131,14 +134,14 @@ export function ShopSwitcher({
       {open && (
         <div
           role="listbox"
-          aria-label="Your shops"
+          aria-label={t('shop.yourShops')}
           className={cn(
             'absolute z-40 mt-1.5 w-64 origin-top animate-pop-in overflow-hidden rounded-xl border border-edge-strong bg-elevated p-1 shadow-xl shadow-black/20',
             collapsed ? 'top-0 left-full ml-2' : 'right-3 left-3 w-auto',
           )}
         >
           <p className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-text-muted uppercase">
-            Switch shop
+            {t('shop.switchShop')}
           </p>
           {shops.map((shop) => {
             const isCurrent = shop.uid === activeShopUid;
@@ -164,7 +167,9 @@ export function ShopSwitcher({
                     {shop.name}
                   </span>
                   <span className="block truncate text-xs text-text-muted">
-                    {loading ? 'Switching…' : (STATUS_LABEL[shop.status] ?? ROLE_LABEL[shop.role])}
+                    {loading
+                      ? t('shop.switching')
+                      : t(STATUS_KEY[shop.status] ?? ROLE_KEY[shop.role])}
                   </span>
                 </span>
                 {isCurrent && <CheckIcon className="h-4 w-4 shrink-0 text-brand-text" />}

@@ -1,6 +1,9 @@
 import { type ApiErrorResponse } from '@lib/apiErrors';
+import { useIdempotencyKey } from '@lib/idempotency';
 import { axios } from '@plugins/axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import i18n from '@/i18n';
 
 import { type MembershipRole } from './memberships';
 import { type ApiResponse, type PaginationMeta } from './types';
@@ -115,17 +118,25 @@ export interface CheckoutResult {
 
 export function useCheckout() {
   const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
 
   return useMutation<ApiResponse<CheckoutResult>, ApiErrorResponse, CheckoutPayload>({
     mutationFn: async ({ shopUid, ...body }) => {
       const response = await axios.post<ApiResponse<CheckoutResult>>(
         `/shops/${shopUid}/sales`,
         body,
-        { toast: { success: 'Sale recorded', error: 'Unable to record sale' } },
+        {
+          headers: idempotency.headers(),
+          toast: {
+            success: i18n.t('sales:toast.saleOk'),
+            error: i18n.t('sales:toast.saleError'),
+          },
+        },
       );
       return response.data;
     },
     onSuccess: (_response, { shopUid }) => invalidateAfterSale(queryClient, shopUid),
+    onSettled: (_data, error) => idempotency.settle(error),
   });
 }
 
@@ -139,16 +150,24 @@ export interface SaleReturnPayload {
 
 export function useReturnSale() {
   const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
 
   return useMutation<ApiResponse<unknown>, ApiErrorResponse, SaleReturnPayload>({
     mutationFn: async ({ shopUid, saleUid, ...body }) => {
       const response = await axios.post<ApiResponse<unknown>>(
         `/shops/${shopUid}/sales/${saleUid}/returns`,
         body,
-        { toast: { success: 'Return recorded', error: 'Unable to record return' } },
+        {
+          headers: idempotency.headers(),
+          toast: {
+            success: i18n.t('sales:toast.returnOk'),
+            error: i18n.t('sales:toast.returnError'),
+          },
+        },
       );
       return response.data;
     },
     onSuccess: (_response, { shopUid }) => invalidateAfterSale(queryClient, shopUid),
+    onSettled: (_data, error) => idempotency.settle(error),
   });
 }

@@ -1,0 +1,98 @@
+{
+  "sections": {
+    "overview": "Overview",
+    "operations": "Operations",
+    "organization": "Organization",
+    "account": "Account"
+  },
+  "items": {
+    "dashboard": "Dashboard",
+    "products": "Products",
+    "inventory": "Inventory",
+    "sales": "Sales",
+    "expenses": "Expenses",
+    "employees": "Employees",
+    "organizations": "Organizations",
+    "auditLog": "Audit log",
+    "settings": "Settings",
+    "shopDetails": "Shop details",
+    "documents": "Documents",
+    "appearance": "Appearance"
+  },
+  "ui": {
+    "searchPlaceholder": "Search…"
+  },
+  "layout": {
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar",
+    "closeNavigation": "Close navigation",
+    "openNavigation": "Open navigation",
+    "searchOrJump": "Search or jump to…",
+    "previewBuild": "Preview build"
+  },
+  "account": {
+    "menu": "Account menu",
+    "label": "Account",
+    "labelWithName": "Account: {{name}}",
+    "logOut": "Log out",
+    "signOut": "Sign out",
+    "closeMenu": "Close menu",
+    "switchLanguage": "Switch language"
+  },
+  "shop": {
+    "switchShop": "Switch shop",
+    "shop": "Shop",
+    "chooseShop": "Choose a shop",
+    "yourShops": "Your shops",
+    "switching": "Switching…",
+    "status": {
+      "pending": "Under review",
+      "suspended": "Suspended",
+      "rejected": "Rejected"
+    }
+  },
+  "gate": {
+    "pending": "This organization's registration is still pending review.",
+    "suspended": "This organization has been suspended.",
+    "rejected": "This organization's registration was rejected.",
+    "removed": "This organization has been removed.",
+    "inactive": "This organization is not active.",
+    "contactAdmin": "Contact your administrator to get access to these features."
+  },
+  "palette": {
+    "label": "Command menu",
+    "placeholder": "Search pages and actions…",
+    "noResults": "No results.",
+    "pages": "Pages",
+    "actions": "Actions",
+    "switchToLight": "Switch to light theme",
+    "switchToDark": "Switch to dark theme",
+    "switchLanguage": "Switch language to {{language}}"
+  },
+  "appearance": {
+    "title": "Appearance",
+    "description": "Choose how shopper looks on this device.",
+    "light": "Light",
+    "lightDesc": "Bright background, dark text.",
+    "dark": "Dark",
+    "darkDesc": "Dark background, light text.",
+    "system": "System",
+    "systemDesc": "Follows your device setting.",
+    "languageTitle": "Language",
+    "languageDescription": "Choose the language used across shopper."
+  },
+  "public": {
+    "home": "Home",
+    "signIn": "Sign in",
+    "signUp": "Sign up",
+    "footer": "© {{year}} shopper — multi-tenant shop management.",
+    "notFoundTitle": "Page not found",
+    "errorTitle": "Something went wrong",
+    "notFoundBody": "The page you are looking for does not exist.",
+    "errorBody": "An unexpected error occurred. Reload the page or go back to the start.",
+    "goHome": "Go home",
+    "reload": "Reload",
+    "switchToLightMode": "Switch to light mode",
+    "switchToDarkMode": "Switch to dark mode"
+  }
+}

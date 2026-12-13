@@ -27,6 +27,7 @@ def _user(*, is_superuser: bool) -> User:
         is_superuser=is_superuser,
         is_active=True,
         must_change_password=False,
+        language="en",
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
     )
 

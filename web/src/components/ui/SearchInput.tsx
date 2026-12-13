@@ -1,5 +1,6 @@
 import { cn } from '@lib/cn';
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { CloseIcon, SearchIcon } from './icons';
 import { Spinner } from './Spinner';
@@ -26,11 +27,12 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export function SearchInput({
   value,
   onChange,
-  placeholder = 'Search',
+  placeholder,
   loading = false,
   shortcut = true,
   className,
 }: SearchInputProps) {
+  const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -73,7 +75,7 @@ export function SearchInput({
             onChange('');
           }
         }}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t('common:search')}
         autoComplete="off"
         spellCheck={false}
         className="h-full w-full min-w-0 bg-transparent text-[0.9375rem] text-text-primary outline-none placeholder:text-text-faint"
@@ -85,7 +87,7 @@ export function SearchInput({
             onChange('');
             inputRef.current?.focus();
           }}
-          aria-label="Clear search"
+          aria-label={t('common:clearSearch')}
           className="-mr-1 shrink-0 rounded-md p-1 text-text-faint transition-colors hover:bg-panel hover:text-text-primary"
         >
           <CloseIcon className="h-3.5 w-3.5" />

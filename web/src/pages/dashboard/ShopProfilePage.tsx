@@ -7,34 +7,36 @@ import { PageSkeleton } from '@components/ui/Skeleton';
 import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { useAuthStore } from '@stores/auth';
 import { type FormEvent, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
-const STATUS_COPY: Record<string, { label: string; tone: StatusTone }> = {
-  active: { label: 'Active', tone: 'positive' },
-  pending: { label: 'Pending review', tone: 'neutral' },
-  suspended: { label: 'Suspended', tone: 'negative' },
-  rejected: { label: 'Rejected', tone: 'negative' },
-  removed: { label: 'Removed', tone: 'negative' },
+import i18n from '@/i18n';
+
+const STATUS_TONE: Record<string, StatusTone> = {
+  active: 'positive',
+  pending: 'neutral',
+  suspended: 'negative',
+  rejected: 'negative',
+  removed: 'negative',
 };
 
 export function ShopProfilePage() {
+  const { t } = useTranslation('settings');
   const activeShopUid = useAuthStore((state) => state.activeShopUid);
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Shop profile" description="Name, contact details, and address." />
+      <PageHeader title={t('profile.title')} description={t('profile.description')} />
       {activeShopUid ? (
         <ShopProfileForm shopUid={activeShopUid} />
       ) : (
-        <EmptySection
-          title="No active shop"
-          description="Select a shop from the switcher to manage its profile."
-        />
+        <EmptySection title={t('noShop.title')} description={t('profile.noShopDescription')} />
       )}
     </div>
   );
 }
 
 function ShopProfileForm({ shopUid }: { shopUid: string }) {
+  const { t } = useTranslation('settings');
   const { data, isLoading, isError } = useShopDetail(shopUid);
   const updateShop = useUpdateShop();
   const uploadLogo = useUploadShopLogo();
@@ -61,10 +63,13 @@ function ShopProfileForm({ shopUid }: { shopUid: string }) {
   }
 
   if (isError || !data) {
-    return <p className="text-sm text-rose-400">Unable to load this shop's profile.</p>;
+    return <p className="text-sm text-rose-400">{t('profile.loadError')}</p>;
   }
 
-  const status = STATUS_COPY[data.shop.status] ?? { label: data.shop.status, tone: 'neutral' };
+  const statusLabel = i18n.exists(`settings:status.${data.shop.status}`)
+    ? t(`status.${data.shop.status}`)
+    : data.shop.status;
+  const statusTone = STATUS_TONE[data.shop.status] ?? 'neutral';
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -84,8 +89,8 @@ function ShopProfileForm({ shopUid }: { shopUid: string }) {
       className="flex flex-col gap-4 rounded-2xl border border-edge-strong bg-card p-6"
     >
       <div className="flex items-center justify-between">
-        <span className="text-xs text-text-muted">Approval status</span>
-        <StatusPill label={status.label} tone={status.tone} />
+        <span className="text-xs text-text-muted">{t('profile.approvalStatus')}</span>
+        <StatusPill label={statusLabel} tone={statusTone} />
       </div>
 
       <div className="flex items-center gap-4">
@@ -97,17 +102,17 @@ function ShopProfileForm({ shopUid }: { shopUid: string }) {
           )}
         </span>
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-text-muted">Logo</span>
+          <span className="text-xs font-medium text-text-muted">{t('profile.logo')}</span>
           <Button
             type="button"
             variant="secondary"
             size="sm"
             isLoading={uploadLogo.isPending}
-            loadingText="Uploading…"
+            loadingText={t('uploading')}
             onClick={() => logoInputRef.current?.click()}
             className="self-start"
           >
-            {data.shop.logo ? 'Replace logo' : 'Upload logo'}
+            {data.shop.logo ? t('profile.replaceLogo') : t('profile.uploadLogo')}
           </Button>
         </div>
         <input
@@ -124,7 +129,7 @@ function ShopProfileForm({ shopUid }: { shopUid: string }) {
       </div>
 
       <label className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-text-muted">Shop name</span>
+        <span className="text-xs font-medium text-text-muted">{t('profile.shopName')}</span>
         <input
           type="text"
           value={name}
@@ -135,7 +140,7 @@ function ShopProfileForm({ shopUid }: { shopUid: string }) {
       </label>
 
       <label className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-text-muted">Email</span>
+        <span className="text-xs font-medium text-text-muted">{t('profile.email')}</span>
         <input
           type="email"
           value={email}
@@ -146,7 +151,7 @@ function ShopProfileForm({ shopUid }: { shopUid: string }) {
       </label>
 
       <label className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-text-muted">Phone</span>
+        <span className="text-xs font-medium text-text-muted">{t('common:phone')}</span>
         <input
           type="tel"
           value={phone}
@@ -157,7 +162,7 @@ function ShopProfileForm({ shopUid }: { shopUid: string }) {
       </label>
 
       <label className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-text-muted">Address</span>
+        <span className="text-xs font-medium text-text-muted">{t('profile.address')}</span>
         <input
           type="text"
           value={address}
@@ -171,10 +176,10 @@ function ShopProfileForm({ shopUid }: { shopUid: string }) {
         type="submit"
         size="md"
         isLoading={updateShop.isPending}
-        loadingText="Saving…"
+        loadingText={t('common:saving')}
         className="self-start"
       >
-        Save changes
+        {t('common:saveChanges')}
       </Button>
     </form>
   );

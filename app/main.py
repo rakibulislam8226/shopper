@@ -25,6 +25,9 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.config import settings
 from app.core.exceptions import register_exception_handlers
+from app.core.i18n import parse_accept_language, set_language
+from app.core.idempotency import REPLAYED_HEADER as IDEMPOTENCY_REPLAYED_HEADER
+from app.core.idempotency import idempotency_middleware
 from app.core.logging import configure_logging, get_logger
 from app.core.rate_limit import enforce_rate_limit
 from app.core.response import error_response
@@ -95,7 +98,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=[REQUEST_ID_HEADER],
+    expose_headers=[REQUEST_ID_HEADER, IDEMPOTENCY_REPLAYED_HEADER],
 )
 
 # Added last so it runs first: behind a proxy, every request arrives from the
@@ -107,6 +110,10 @@ if settings.trusted_proxy_list:
 
 register_exception_handlers(app)
 
+# Registered before the request-context middleware, so it runs inside it and
+# its log lines carry the request id.
+app.middleware("http")(idempotency_middleware)
+
 
 @app.middleware("http")
 async def request_context_middleware(
@@ -117,6 +124,7 @@ async def request_context_middleware(
 
     structlog.contextvars.clear_contextvars()
     structlog.contextvars.bind_contextvars(request_id=request_id)
+    set_language(parse_accept_language(request.headers.get("accept-language")))
 
     started = time.perf_counter()
     response = await call_next(request)

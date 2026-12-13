@@ -1,8 +1,11 @@
 import { type Shop } from '@api/shops';
 import { type ApiErrorResponse } from '@lib/apiErrors';
+import { applyAccountLanguage } from '@lib/language';
 import { axios } from '@plugins/axios';
 import { useAuthStore } from '@stores/auth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import i18n from '@/i18n';
 
 import { type ApiResponse } from './types';
 
@@ -14,6 +17,7 @@ export interface AuthUser {
   is_superuser: boolean;
   is_active: boolean;
   must_change_password: boolean;
+  language: 'en' | 'bn';
   active_shop: Shop | null;
   last_login_at: string | null;
   created_at: string;
@@ -48,10 +52,11 @@ export function useLogin() {
   return useMutation<ApiResponse<LoginData>, ApiErrorResponse, LoginPayload>({
     mutationFn: async (payload: LoginPayload) => {
       const response = await axios.post<ApiResponse<LoginData>>('/users/login', payload, {
-        toast: { error: 'Unable to sign in' },
+        toast: { error: i18n.t('auth:signInFailed') },
       });
       return response.data;
     },
+    onSuccess: (response) => applyAccountLanguage(response.data?.user.language),
   });
 }
 
@@ -68,7 +73,7 @@ export function useForgotPassword() {
   return useMutation<ApiResponse<null>, ApiErrorResponse, ForgotPasswordPayload>({
     mutationFn: async (payload: ForgotPasswordPayload) => {
       const response = await axios.post<ApiResponse<null>>('/users/forgot-password', payload, {
-        toast: { error: 'Unable to send the code' },
+        toast: { error: i18n.t('auth:toast.sendCodeFailed') },
       });
       return response.data;
     },
@@ -92,7 +97,7 @@ export function useVerifyResetOtp() {
       const response = await axios.post<ApiResponse<VerifyResetOtpData>>(
         '/users/verify-reset-otp',
         payload,
-        { toast: { error: 'Unable to verify the code' } },
+        { toast: { error: i18n.t('auth:toast.verifyCodeFailed') } },
       );
       return response.data;
     },
@@ -110,7 +115,7 @@ export function useResetPassword() {
   return useMutation<ApiResponse<null>, ApiErrorResponse, ResetPasswordPayload>({
     mutationFn: async (payload: ResetPasswordPayload) => {
       const response = await axios.post<ApiResponse<null>>('/users/reset-password', payload, {
-        toast: { error: 'Unable to reset password' },
+        toast: { error: i18n.t('auth:toast.resetPasswordFailed') },
       });
       return response.data;
     },
@@ -136,7 +141,7 @@ export function useSwitchActiveShop() {
       const response = await axios.post<ApiResponse<SwitchActiveShopData>>(
         '/users/active-shop',
         payload,
-        { toast: { error: 'Unable to switch shop' } },
+        { toast: { error: i18n.t('auth:toast.switchShopFailed') } },
       );
       return response.data;
     },

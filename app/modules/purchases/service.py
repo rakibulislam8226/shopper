@@ -94,7 +94,8 @@ async def return_to_supplier(
 
     if payload.quantity > batch.remaining_quantity:
         raise AppError(
-            _TOO_MANY.format(remaining=batch.remaining_quantity, unit=product.unit),
+            _TOO_MANY,
+            params={"remaining": batch.remaining_quantity, "unit": product.unit},
             status_code=status.HTTP_409_CONFLICT,
             field="quantity",
         )
@@ -110,7 +111,8 @@ async def return_to_supplier(
     refund = payload.refund_amount if payload.refund_amount is not None else limit
     if refund > limit:
         raise AppError(
-            _REFUND_TOO_LARGE.format(limit=limit),
+            _REFUND_TOO_LARGE,
+            params={"limit": limit},
             status_code=status.HTTP_409_CONFLICT,
             field="refund_amount",
         )

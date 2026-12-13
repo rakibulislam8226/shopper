@@ -9,35 +9,38 @@ import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { formatCurrency, formatDate, formatDateTime } from '@lib/format';
 import { useAuthStore } from '@stores/auth';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import i18n from '@/i18n';
 
 const PAGE_SIZE = 20;
 const ALL = 'all';
 
 type Period = 'today' | '7d' | '30d' | 'all';
 
-const PERIOD_OPTIONS: SelectOption<Period>[] = [
-  { value: 'today', label: 'Today' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: 'all', label: 'All time' },
+const periodOptions = (): SelectOption<Period>[] => [
+  { value: 'today', label: i18n.t('common:today') },
+  { value: '7d', label: i18n.t('common:last7Days') },
+  { value: '30d', label: i18n.t('common:last30Days') },
+  { value: 'all', label: i18n.t('common:allTime') },
 ];
 
-const CATEGORY_LABELS: Record<AuditCategory, string> = {
-  product: 'Products',
-  inventory: 'Inventory',
-  sale: 'Sales',
-  purchase: 'Purchases',
-  expense: 'Expenses',
-  member: 'Staff',
-  shop: 'Shop',
-};
+const CATEGORIES: AuditCategory[] = [
+  'product',
+  'inventory',
+  'sale',
+  'purchase',
+  'expense',
+  'member',
+  'shop',
+];
 
-const CATEGORY_OPTIONS: SelectOption<AuditCategory | typeof ALL>[] = [
-  { value: ALL, label: 'Everything' },
-  ...(Object.keys(CATEGORY_LABELS) as AuditCategory[]).map((value) => ({
-    value,
-    label: CATEGORY_LABELS[value],
-  })),
+const categoryLabel = (category: string): string =>
+  i18n.exists(`audit:categories.${category}`) ? i18n.t(`audit:categories.${category}`) : category;
+
+const categoryOptions = (): SelectOption<AuditCategory | typeof ALL>[] => [
+  { value: ALL, label: i18n.t('audit:everything') },
+  ...CATEGORIES.map((value) => ({ value, label: categoryLabel(value) })),
 ];
 
 /** Keys holding money — shown with the currency sign. */
@@ -52,18 +55,6 @@ const MONEY_KEYS = new Set([
   'total',
 ]);
 
-const KEY_LABELS: Record<string, string> = {
-  min_price: 'Min. price',
-  unit_cost: 'Unit cost',
-  carry_cost: 'Carry cost',
-  other_cost: 'Other costs',
-  is_active: 'Active',
-  paid_to: 'Paid to',
-  purchased_at: 'Bought on',
-  document_type: 'Document',
-  new_account: 'New account',
-};
-
 function periodStart(period: Period): string | undefined {
   if (period === 'all') return undefined;
   const start = new Date();
@@ -74,12 +65,18 @@ function periodStart(period: Period): string | undefined {
 }
 
 function label(key: string): string {
-  return KEY_LABELS[key] ?? key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
+  if (i18n.exists(`audit:fields.${key}`)) return i18n.t(`audit:fields.${key}`);
+  return key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
+}
+
+/** Raw role enum from an audit snapshot, as the translated role name. */
+function roleName(role: string): string {
+  return i18n.exists(`common:roles.${role}`) ? i18n.t(`common:roles.${role}`) : role;
 }
 
 function show(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'boolean') return value ? i18n.t('common:yes') : i18n.t('common:no');
   if (MONEY_KEYS.has(key) && typeof value === 'string') return formatCurrency(value);
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return formatDate(String(value));
   if (typeof value === 'string') return value.replace(/_/g, ' ');
@@ -96,73 +93,39 @@ function describe(entry: AuditEntry): string {
   const { before, after } = entry;
   const subject = str(after, 'name') || str(before, 'name') || str(after, 'product');
   const qty = `${str(after, 'quantity')} ${str(after, 'unit')}`.trim();
+  const tr = (key: string, extra: Record<string, unknown> = {}) =>
+    i18n.t(`audit:actions.${key}`, { subject, qty, ...extra });
   switch (entry.action) {
-    case 'product.created':
-      return `Added product ${subject}`;
-    case 'product.updated':
-      return `Edited product ${subject}`;
-    case 'product.activated':
-      return `Activated product ${subject}`;
-    case 'product.deactivated':
-      return `Deactivated product ${subject}`;
-    case 'product.image_updated':
-      return `Changed the photo of ${subject}`;
-    case 'product.category_created':
-      return `Created product category ${subject}`;
-    case 'inventory.stock_in':
-      return `Stocked in ${qty} of ${subject}`;
-    case 'inventory.stock_out':
-      return `Removed ${qty} of ${subject} from stock`;
-    case 'inventory.batch_adjusted':
-      return `Adjusted a batch of ${subject}`;
     case 'sale.recorded': {
       const items = Array.isArray(after?.items) ? after.items.length : 0;
-      return `Recorded a sale of ${formatCurrency(str(after, 'total') || '0')} (${items} ${items === 1 ? 'product' : 'products'})`;
+      return tr('sale_recorded', {
+        total: formatCurrency(str(after, 'total') || '0'),
+        count: items,
+      });
     }
-    case 'sale.returned':
-      return `Took back ${qty} of ${subject} from a customer`;
-    case 'purchase.returned':
-      return `Returned ${qty} of ${subject} to the supplier`;
     case 'expense.created':
-      return `Added expense: ${str(after, 'category')}, ${formatCurrency(str(after, 'amount') || '0')}`;
-    case 'expense.updated':
-      return 'Edited an expense';
+      return tr('expense_created', {
+        category: str(after, 'category'),
+        amount: formatCurrency(str(after, 'amount') || '0'),
+      });
     case 'expense.deleted':
-      return `Deleted expense: ${str(before, 'category')}, ${formatCurrency(str(before, 'amount') || '0')}`;
-    case 'expense.category_created':
-      return `Created expense category ${subject}`;
+      return tr('expense_deleted', {
+        category: str(before, 'category'),
+        amount: formatCurrency(str(before, 'amount') || '0'),
+      });
     case 'member.added':
-      return `Added ${subject} as ${str(after, 'role')}`;
-    case 'member.role_changed':
-      return `Changed ${subject}'s role from ${str(before, 'role')} to ${str(after, 'role')}`;
     case 'member.invited':
-      return `Invited ${subject} as ${str(after, 'role')}`;
-    case 'member.invite_resent':
-      return `Sent a new invite link to ${subject}`;
-    case 'member.invite_cancelled':
-      return `Cancelled the invite for ${subject}`;
     case 'member.joined':
-      return `${subject} joined as ${str(after, 'role')} from an invite link`;
-    case 'member.removed':
-      return `Removed ${subject} from the shop`;
-    case 'shop.profile_updated':
-      return 'Edited the shop profile';
-    case 'shop.logo_updated':
-      return 'Changed the shop logo';
-    case 'shop.document_uploaded':
-      return 'Uploaded a shop document';
-    case 'shop.approved':
-      return 'Approved the shop';
-    case 'shop.rejected':
-      return 'Rejected the shop';
-    case 'shop.suspended':
-      return 'Suspended the shop';
-    case 'shop.reactivated':
-      return 'Reactivated the shop';
-    case 'shop.removed':
-      return 'Removed the shop';
-    default:
-      return entry.action.replace(/[._]/g, ' ');
+      return tr(entry.action.replace('.', '_'), { role: roleName(str(after, 'role')) });
+    case 'member.role_changed':
+      return tr('member_role_changed', {
+        from: roleName(str(before, 'role')),
+        to: roleName(str(after, 'role')),
+      });
+    default: {
+      const key = entry.action.replace('.', '_');
+      return i18n.exists(`audit:actions.${key}`) ? tr(key) : entry.action.replace(/[._]/g, ' ');
+    }
   }
 }
 
@@ -199,24 +162,23 @@ const TONE_BY_CATEGORY: Record<string, StatusTone> = {
 };
 
 export function AuditPage() {
+  const { t } = useTranslation('audit');
   const activeShopUid = useAuthStore((state) => state.activeShopUid);
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title="Audit log" description="Who did what in your shop, and when." />
+      <PageHeader title={t('title')} description={t('description')} />
       {activeShopUid ? (
         <AuditSection shopUid={activeShopUid} />
       ) : (
-        <EmptySection
-          title="No active shop"
-          description="Select a shop from the switcher to see its history."
-        />
+        <EmptySection title={t('noShop.title')} description={t('noShop.description')} />
       )}
     </div>
   );
 }
 
 function AuditSection({ shopUid }: { shopUid: string }) {
+  const { t } = useTranslation('audit');
   const [period, setPeriod] = useState<Period>('7d');
   const [category, setCategory] = useState<AuditCategory | typeof ALL>(ALL);
   const [actor, setActor] = useState<string>(ALL);
@@ -233,16 +195,11 @@ function AuditSection({ shopUid }: { shopUid: string }) {
   });
 
   if ((error as { httpStatus?: number } | null)?.httpStatus === 403) {
-    return (
-      <EmptySection
-        title="Owner only"
-        description="The audit log is for the shop owner — it records what everyone, managers included, has done."
-      />
-    );
+    return <EmptySection title={t('ownerOnly.title')} description={t('ownerOnly.description')} />;
   }
 
   const actorOptions: SelectOption<string>[] = [
-    { value: ALL, label: 'Everyone' },
+    { value: ALL, label: t('everyone') },
     ...(employees.data?.members ?? []).map((member) => ({
       value: member.user_uid,
       label: member.name,
@@ -263,7 +220,7 @@ function AuditSection({ shopUid }: { shopUid: string }) {
             size="sm"
             value={period}
             onChange={resetPage(setPeriod)}
-            options={PERIOD_OPTIONS}
+            options={periodOptions()}
           />
         </div>
         <div className="w-44">
@@ -271,7 +228,7 @@ function AuditSection({ shopUid }: { shopUid: string }) {
             size="sm"
             value={category}
             onChange={resetPage(setCategory)}
-            options={CATEGORY_OPTIONS}
+            options={categoryOptions()}
           />
         </div>
         <div className="w-48">
@@ -280,14 +237,11 @@ function AuditSection({ shopUid }: { shopUid: string }) {
       </div>
 
       {isError ? (
-        <p className="text-sm text-rose-400">Unable to load the audit log.</p>
+        <p className="text-sm text-rose-400">{t('loadError')}</p>
       ) : isLoading && !data ? (
         <TableSkeleton />
       ) : !data || data.entries.length === 0 ? (
-        <EmptySection
-          title="Nothing recorded"
-          description="No changes match these filters. Try a longer period."
-        />
+        <EmptySection title={t('empty.title')} description={t('empty.description')} />
       ) : (
         <>
           <ol className="divide-y divide-edge rounded-2xl border border-edge-strong bg-card">
@@ -303,6 +257,7 @@ function AuditSection({ shopUid }: { shopUid: string }) {
 }
 
 function AuditRow({ entry }: { entry: AuditEntry }) {
+  const { t } = useTranslation('audit');
   const category = entry.action.split('.')[0] ?? '';
   const rows = details(entry);
 
@@ -310,7 +265,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
     <li className="flex gap-4 px-5 py-4">
       <div className="w-24 shrink-0 pt-0.5">
         <StatusPill
-          label={CATEGORY_LABELS[category as AuditCategory] ?? category}
+          label={categoryLabel(category)}
           tone={TONE_BY_CATEGORY[category] ?? 'neutral'}
         />
       </div>
@@ -318,7 +273,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
         <p className="text-sm font-medium text-text-primary">{describe(entry)}</p>
         <p className="mt-0.5 text-xs text-text-muted">
           {entry.actor.name}
-          {entry.actor.is_platform_admin ? ' (platform admin)' : ''} ·{' '}
+          {entry.actor.is_platform_admin ? ` (${t('platformAdmin')})` : ''} ·{' '}
           {formatDateTime(entry.created_at)}
         </p>
         {rows.length > 0 && (

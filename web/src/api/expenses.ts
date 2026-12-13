@@ -1,6 +1,9 @@
 import { type ApiErrorResponse } from '@lib/apiErrors';
+import { useIdempotencyKey } from '@lib/idempotency';
 import { axios } from '@plugins/axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import i18n from '@/i18n';
 
 import { type ApiResponse, type PaginationMeta } from './types';
 
@@ -71,7 +74,7 @@ export function useCreateExpenseCategory() {
       const response = await axios.post<ApiResponse<ExpenseCategory>>(
         `/shops/${shopUid}/expenses/categories`,
         { name },
-        { toast: { error: 'Unable to create category' } },
+        { toast: { error: i18n.t('expenses:toast.categoryError') } },
       );
       return response.data;
     },
@@ -131,6 +134,7 @@ export interface ExpenseFields {
 
 export function useSaveExpense() {
   const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
 
   return useMutation<
     ApiResponse<Expense>,
@@ -139,19 +143,23 @@ export function useSaveExpense() {
   >({
     mutationFn: async ({ shopUid, expenseUid, ...body }) => {
       const toast = {
-        success: expenseUid ? 'Expense updated' : 'Expense recorded',
-        error: 'Unable to save expense',
+        success: i18n.t(expenseUid ? 'expenses:toast.updated' : 'expenses:toast.recorded'),
+        error: i18n.t('expenses:toast.saveError'),
       };
       const response = expenseUid
         ? await axios.patch<ApiResponse<Expense>>(
             `/shops/${shopUid}/expenses/${expenseUid}`,
             body,
-            { toast },
+            { headers: idempotency.headers(), toast },
           )
-        : await axios.post<ApiResponse<Expense>>(`/shops/${shopUid}/expenses`, body, { toast });
+        : await axios.post<ApiResponse<Expense>>(`/shops/${shopUid}/expenses`, body, {
+            headers: idempotency.headers(),
+            toast,
+          });
       return response.data;
     },
     onSuccess: (_response, { shopUid }) => invalidateExpenses(queryClient, shopUid),
+    onSettled: (_data, error) => idempotency.settle(error),
   });
 }
 
@@ -161,7 +169,10 @@ export function useDeleteExpense() {
   return useMutation<ApiResponse, ApiErrorResponse, { shopUid: string; expenseUid: string }>({
     mutationFn: async ({ shopUid, expenseUid }) => {
       const response = await axios.delete<ApiResponse>(`/shops/${shopUid}/expenses/${expenseUid}`, {
-        toast: { success: 'Expense deleted', error: 'Unable to delete expense' },
+        toast: {
+          success: i18n.t('expenses:toast.deleted'),
+          error: i18n.t('expenses:toast.deleteError'),
+        },
       });
       return response.data;
     },

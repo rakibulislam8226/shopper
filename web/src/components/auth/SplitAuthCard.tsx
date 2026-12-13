@@ -1,3 +1,4 @@
+import { LanguageSwitch } from '@components/auth/LanguageSwitch';
 import { LockIcon, SparkleIcon } from '@components/ui/icons';
 import { type ReactNode } from 'react';
 
@@ -47,6 +48,7 @@ export function SplitAuthCard({
         className="animate-drift pointer-events-none absolute right-[10%] bottom-1/4 h-80 w-80 rounded-full bg-purple-500/10 blur-3xl"
       />
 
+      <LanguageSwitch className="absolute top-4 right-4 z-10" />
       <div className="relative grid h-136 w-full max-w-4xl grid-cols-1 overflow-hidden rounded-3xl border border-edge-strong shadow-2xl shadow-black/30 md:grid-cols-2">
         {/* ---- Brand panel — fixed on the left, copy changes per step. ---- */}
         <div className="relative hidden md:block">

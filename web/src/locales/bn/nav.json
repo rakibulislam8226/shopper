@@ -1,0 +1,98 @@
+{
+  "sections": {
+    "overview": "ওভারভিউ",
+    "operations": "অপারেশন",
+    "organization": "প্রতিষ্ঠান",
+    "account": "অ্যাকাউন্ট"
+  },
+  "items": {
+    "dashboard": "ড্যাশবোর্ড",
+    "products": "প্রোডাক্ট",
+    "inventory": "ইনভেন্টরি",
+    "sales": "বিক্রয়",
+    "expenses": "খরচ",
+    "employees": "কর্মচারী",
+    "organizations": "প্রতিষ্ঠানসমূহ",
+    "auditLog": "অডিট লগ",
+    "settings": "সেটিংস",
+    "shopDetails": "দোকানের তথ্য",
+    "documents": "ডকুমেন্ট",
+    "appearance": "অ্যাপিয়ারেন্স"
+  },
+  "ui": {
+    "searchPlaceholder": "খুঁজুন…"
+  },
+  "layout": {
+    "expandSidebar": "সাইডবার বড় করুন",
+    "collapseSidebar": "সাইডবার ছোট করুন",
+    "closeNavigation": "নেভিগেশন বন্ধ করুন",
+    "openNavigation": "নেভিগেশন খুলুন",
+    "searchOrJump": "খুঁজুন বা যেখানে যেতে চান…",
+    "previewBuild": "প্রিভিউ ভার্সন"
+  },
+  "account": {
+    "menu": "অ্যাকাউন্ট মেনু",
+    "label": "অ্যাকাউন্ট",
+    "labelWithName": "অ্যাকাউন্ট: {{name}}",
+    "logOut": "লগআউট",
+    "signOut": "সাইন আউট",
+    "closeMenu": "মেনু বন্ধ করুন",
+    "switchLanguage": "ভাষা পরিবর্তন"
+  },
+  "shop": {
+    "switchShop": "দোকান বদলান",
+    "shop": "দোকান",
+    "chooseShop": "দোকান বেছে নিন",
+    "yourShops": "আপনার দোকানগুলো",
+    "switching": "বদলানো হচ্ছে…",
+    "status": {
+      "pending": "যাচাই চলছে",
+      "suspended": "স্থগিত",
+      "rejected": "বাতিল"
+    }
+  },
+  "gate": {
+    "pending": "এই প্রতিষ্ঠানের নিবন্ধন এখনও যাচাইয়ের অপেক্ষায় আছে।",
+    "suspended": "এই প্রতিষ্ঠান স্থগিত করা হয়েছে।",
+    "rejected": "এই প্রতিষ্ঠানের নিবন্ধন বাতিল করা হয়েছে।",
+    "removed": "এই প্রতিষ্ঠান সরিয়ে ফেলা হয়েছে।",
+    "inactive": "এই প্রতিষ্ঠান সক্রিয় নয়।",
+    "contactAdmin": "এই সুবিধাগুলো পেতে আপনার অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"
+  },
+  "palette": {
+    "label": "কমান্ড মেনু",
+    "placeholder": "পেজ ও অ্যাকশন খুঁজুন…",
+    "noResults": "কিছু পাওয়া যায়নি।",
+    "pages": "পেজ",
+    "actions": "অ্যাকশন",
+    "switchToLight": "লাইট থিমে যান",
+    "switchToDark": "ডার্ক থিমে যান",
+    "switchLanguage": "ভাষা বদলে {{language}} করুন"
+  },
+  "appearance": {
+    "title": "অ্যাপিয়ারেন্স",
+    "description": "এই ডিভাইসে shopper কেমন দেখাবে তা বেছে নিন।",
+    "light": "লাইট",
+    "lightDesc": "উজ্জ্বল ব্যাকগ্রাউন্ড, গাঢ় লেখা।",
+    "dark": "ডার্ক",
+    "darkDesc": "গাঢ় ব্যাকগ্রাউন্ড, হালকা লেখা।",
+    "system": "সিস্টেম",
+    "systemDesc": "ডিভাইসের সেটিং অনুসরণ করে।",
+    "languageTitle": "ভাষা",
+    "languageDescription": "পুরো shopper-এ যে ভাষা ব্যবহার হবে তা বেছে নিন।"
+  },
+  "public": {
+    "home": "হোম",
+    "signIn": "সাইন ইন",
+    "signUp": "সাইন আপ",
+    "footer": "© {{year}} shopper — মাল্টি-টেন্যান্ট দোকান ব্যবস্থাপনা।",
+    "notFoundTitle": "পেজ পাওয়া যায়নি",
+    "errorTitle": "কিছু একটা সমস্যা হয়েছে",
+    "notFoundBody": "আপনি যে পেজটি খুঁজছেন সেটি নেই।",
+    "errorBody": "অপ্রত্যাশিত সমস্যা হয়েছে। পেজ রিলোড করুন অথবা শুরুতে ফিরে যান।",
+    "goHome": "হোমে যান",
+    "reload": "রিলোড",
+    "switchToLightMode": "লাইট মোডে যান",
+    "switchToDarkMode": "ডার্ক মোডে যান"
+  }
+}

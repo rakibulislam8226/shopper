@@ -6,13 +6,7 @@ import { CheckIcon, FileIcon } from '@components/ui/icons';
 import { PageSkeleton } from '@components/ui/Skeleton';
 import { useAuthStore } from '@stores/auth';
 import { useRef, useState } from 'react';
-
-const DOCUMENT_LABELS: Record<ShopDocumentType, string> = {
-  owner_nid: 'Owner NID',
-  trade_license: 'Trade License',
-  tin_certificate: 'TIN Certificate',
-  other: 'Other document',
-};
+import { useTranslation } from 'react-i18next';
 
 const UPLOADABLE_TYPES: ShopDocumentType[] = [
   'owner_nid',
@@ -22,27 +16,23 @@ const UPLOADABLE_TYPES: ShopDocumentType[] = [
 ];
 
 export function ShopDocumentsPage() {
+  const { t } = useTranslation('settings');
   const activeShopUid = useAuthStore((state) => state.activeShopUid);
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader
-        title="Documents"
-        description="Owner NID and supporting documents for shop approval."
-      />
+      <PageHeader title={t('documents.title')} description={t('documents.description')} />
       {activeShopUid ? (
         <DocumentsSection shopUid={activeShopUid} />
       ) : (
-        <EmptySection
-          title="No active shop"
-          description="Select a shop from the switcher to manage its documents."
-        />
+        <EmptySection title={t('noShop.title')} description={t('documents.noShopDescription')} />
       )}
     </div>
   );
 }
 
 function DocumentsSection({ shopUid }: { shopUid: string }) {
+  const { t } = useTranslation('settings');
   const { data, isLoading, isError } = useShopDetail(shopUid);
   const uploadDocument = useUploadShopDocument();
   const [pendingUpload, setPendingUpload] = useState<ShopDocumentType | null>(null);
@@ -52,7 +42,7 @@ function DocumentsSection({ shopUid }: { shopUid: string }) {
   }
 
   if (isError || !data) {
-    return <p className="text-sm text-rose-400">Unable to load this shop's documents.</p>;
+    return <p className="text-sm text-rose-400">{t('documents.loadError')}</p>;
   }
 
   const handleUpload = (type: ShopDocumentType, file: File) => {
@@ -65,7 +55,7 @@ function DocumentsSection({ shopUid }: { shopUid: string }) {
       {UPLOADABLE_TYPES.map((type) => (
         <DocumentRow
           key={type}
-          label={DOCUMENT_LABELS[type]}
+          label={t(`documents.types.${type}`)}
           existingFileUrl={data.documents.find((document) => document.type === type)?.file_url}
           isUploading={uploadDocument.isPending && pendingUpload === type}
           onUpload={(file) => handleUpload(type, file)}
@@ -73,9 +63,7 @@ function DocumentsSection({ shopUid }: { shopUid: string }) {
       ))}
 
       {data.documents.length === 0 && (
-        <p className="text-xs text-text-muted">
-          No documents submitted yet. The owner NID is required for approval.
-        </p>
+        <p className="text-xs text-text-muted">{t('documents.none')}</p>
       )}
     </div>
   );
@@ -92,6 +80,7 @@ function DocumentRow({
   isUploading: boolean;
   onUpload: (file: File) => void;
 }) {
+  const { t } = useTranslation('settings');
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -115,10 +104,10 @@ function DocumentRow({
               rel="noreferrer"
               className="truncate text-xs text-indigo-400 hover:text-indigo-300"
             >
-              View uploaded file
+              {t('documents.view')}
             </a>
           ) : (
-            <p className="text-xs text-text-muted">Not submitted yet</p>
+            <p className="text-xs text-text-muted">{t('documents.notSubmitted')}</p>
           )}
         </div>
       </div>
@@ -139,11 +128,11 @@ function DocumentRow({
         variant={existingFileUrl ? 'secondary' : 'primary'}
         size="sm"
         isLoading={isUploading}
-        loadingText="Uploading…"
+        loadingText={t('uploading')}
         onClick={() => inputRef.current?.click()}
         className="shrink-0"
       >
-        {existingFileUrl ? 'Replace' : 'Upload'}
+        {existingFileUrl ? t('documents.replace') : t('documents.upload')}
       </Button>
     </div>
   );

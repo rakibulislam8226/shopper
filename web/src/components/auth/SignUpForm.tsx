@@ -2,6 +2,7 @@ import { AuthInput } from '@components/auth/AuthInput';
 import { Button } from '@components/ui/Button';
 import { LockIcon, PhoneIcon, StoreIcon, UserIcon } from '@components/ui/icons';
 import { type FormEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 
 export interface SignupDetails {
@@ -21,6 +22,7 @@ export interface SignupDetails {
  * visit, refresh) bounces back here — there is nothing to submit yet.
  */
 export function SignUpForm() {
+  const { t } = useTranslation('auth');
   const navigate = useNavigate();
 
   const [ownerName, setOwnerName] = useState('');
@@ -51,34 +53,36 @@ export function SignUpForm() {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-text-primary">Create your shop</h1>
-        <p className="mt-1 text-sm text-text-muted">Set up your account and start selling</p>
+        <h1 className="text-xl font-semibold tracking-tight text-text-primary">
+          {t('signUp.title')}
+        </h1>
+        <p className="mt-1 text-sm text-text-muted">{t('signUp.subtitle')}</p>
       </div>
 
       <AuthInput
-        label="Your name"
+        label={t('fields.yourName')}
         icon={<UserIcon />}
         type="text"
         value={ownerName}
         onChange={(event) => setOwnerName(event.target.value)}
         required
         autoComplete="name"
-        placeholder="Jane Doe"
+        placeholder={t('placeholders.name')}
       />
 
       <AuthInput
-        label="Phone number"
+        label={t('fields.phone')}
         icon={<PhoneIcon />}
         type="tel"
         value={phone}
         onChange={(event) => setPhone(event.target.value)}
         required
         autoComplete="tel"
-        placeholder="01XXXXXXXXX"
+        placeholder={t('placeholders.phone')}
       />
 
       <AuthInput
-        label="Password"
+        label={t('fields.password')}
         icon={<LockIcon />}
         type="password"
         value={password}
@@ -86,11 +90,11 @@ export function SignUpForm() {
         required
         minLength={8}
         autoComplete="new-password"
-        placeholder="At least 8 characters"
+        placeholder={t('placeholders.minChars')}
       />
 
       <AuthInput
-        label="Confirm password"
+        label={t('fields.confirmPassword')}
         icon={<LockIcon />}
         type="password"
         value={confirmPassword}
@@ -98,19 +102,19 @@ export function SignUpForm() {
         required
         minLength={8}
         autoComplete="new-password"
-        placeholder="Type it once more"
-        error={passwordsMismatch ? "Passwords don't match" : undefined}
+        placeholder={t('placeholders.typeAgain')}
+        error={passwordsMismatch ? t('passwordsMismatch') : undefined}
       />
 
       <AuthInput
-        label="Shop name"
+        label={t('fields.shopName')}
         icon={<StoreIcon />}
         type="text"
         value={shopName}
         onChange={(event) => setShopName(event.target.value)}
         required
         autoComplete="organization"
-        placeholder="My Shop"
+        placeholder={t('placeholders.shopName')}
       />
 
       <Button
@@ -119,13 +123,13 @@ export function SignUpForm() {
         fullWidth
         className="mt-1 shadow-lg shadow-indigo-500/25 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-500/30"
       >
-        Continue
+        {t('signUp.continue')}
       </Button>
 
       <p className="text-center text-xs text-text-muted md:hidden">
-        Already have an account?{' '}
+        {t('signUp.haveAccount')}{' '}
         <Link to="/login" className="font-medium text-indigo-400 hover:text-indigo-300">
-          Sign in
+          {t('signUp.signIn')}
         </Link>
       </p>
     </form>

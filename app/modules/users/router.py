@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user
+from app.core.i18n import set_language as set_request_language
 from app.core.rate_limit import rate_limit
 from app.core.response import success_response
 from app.db.session import get_db
@@ -14,6 +15,7 @@ from app.modules.users import service
 from app.modules.users.models import User
 from app.modules.users.schemas import (
     ForgotPasswordRequest,
+    LanguageRequest,
     LoginRequest,
     RefreshRequest,
     ResetPasswordRequest,
@@ -68,6 +70,19 @@ async def list_my_shops(
 ) -> JSONResponse:
     result = await service.list_my_shops(db, current_user)
     return success_response(data=result.model_dump(mode="json"), status_code=status.HTTP_200_OK)
+
+
+@router.patch("/me/language", summary="Set the caller's language")
+async def set_language(
+    payload: LanguageRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> JSONResponse:
+    current_user.language = payload.language
+    await db.commit()
+    # Answer in the language just chosen.
+    set_request_language(payload.language)
+    return success_response(data={"language": payload.language}, message="Language updated")
 
 
 @router.post("/active-shop", summary="Switch the caller's active shop")

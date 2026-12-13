@@ -1,0 +1,72 @@
+{
+  "title": "Products",
+  "description": "The catalogue for your organization.",
+  "noShop": {
+    "title": "No active shop",
+    "description": "Select a shop from the switcher to manage its products."
+  },
+  "allCategories": "All categories",
+  "searchPlaceholder": "Search by name or SKU",
+  "addProduct": "Add product",
+  "loadError": "Unable to load products.",
+  "addModalTitle": "Add a product",
+  "editModalTitle": "Edit product",
+  "empty": {
+    "title": "No products found",
+    "description": "Try a different search or filter, or add a product to get started."
+  },
+  "columns": {
+    "product": "Product",
+    "category": "Category",
+    "stock": "Stock",
+    "minPrice": "Min. price"
+  },
+  "inStock": "{{quantity}} {{unit}} in stock",
+  "viewBatches": "View batches",
+  "hideBatches": "Hide batches",
+  "activate": "Activate",
+  "deactivate": "Deactivate",
+  "history": {
+    "purchased": "Bought",
+    "sold": "Sold",
+    "customerReturned": "Customer returns",
+    "supplierReturned": "Sent back",
+    "adjusted": "Adjusted"
+  },
+  "batches": {
+    "loadError": "Could not load batches.",
+    "none": "No batches yet.",
+    "bought": "Bought",
+    "received": "Received",
+    "left": "Left",
+    "costPerUnit": "Cost / unit",
+    "supplier": "Supplier",
+    "soldOut": "Sold out",
+    "showingLatest": "Showing the latest {{shown}} of {{total}} batches. See Inventory for all."
+  },
+  "form": {
+    "noCategory": "No category",
+    "nameHint": "The product's display name, shown throughout the dashboard and on receipts.",
+    "sku": "SKU",
+    "skuHint": "A unique code for this product, if you track one. Leave blank if you don't use SKUs.",
+    "unit": "Unit",
+    "unitHint": "How this product is counted or measured when sold, e.g. pcs, kg, bottle.",
+    "unitPlaceholder": "pcs, kg, bottle…",
+    "minPrice": "Minimum price (per unit)",
+    "minPriceHint": "The lowest price per unit this product can be sold for. The actual sale price is set per batch and may be higher. Leave blank to allow any price.",
+    "categoryHint": "Groups similar products together for filtering and reporting. Search for one, or type a new name to create it.",
+    "categoryPlaceholder": "Search or create a category…",
+    "description": "Description",
+    "descriptionHint": "Extra details about this product, visible to staff when selling.",
+    "image": "Image",
+    "imageHint": "A photo shown in the product list and on the point-of-sale screen."
+  },
+  "toast": {
+    "createCategoryError": "Unable to create category",
+    "createError": "Unable to create product",
+    "updateError": "Unable to update product",
+    "activateError": "Unable to activate this product",
+    "deactivateError": "Unable to deactivate this product",
+    "imageError": "Unable to upload image"
+  }
+}

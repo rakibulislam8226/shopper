@@ -1,5 +1,6 @@
 import { Button } from '@components/ui/Button';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Outlet } from 'react-router-dom';
 
 import { AdminSidebar } from './AdminSidebar';
@@ -7,6 +8,7 @@ import { AdminSidebar } from './AdminSidebar';
 const SIDEBAR_WIDTH = 'lg:w-64';
 
 export function AdminLayout() {
+  const { t } = useTranslation('admin');
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
@@ -19,7 +21,7 @@ export function AdminLayout() {
         <div className="lg:hidden">
           <button
             type="button"
-            aria-label="Close navigation"
+            aria-label={t('nav.close')}
             onClick={() => setDrawerOpen(false)}
             className="fixed inset-0 z-40 cursor-default bg-scrim backdrop-blur-sm"
           />
@@ -35,7 +37,7 @@ export function AdminLayout() {
             variant="secondary"
             size="icon"
             onClick={() => setDrawerOpen(true)}
-            aria-label="Open navigation"
+            aria-label={t('nav.open')}
             className="lg:hidden"
           >
             <svg
@@ -55,7 +57,7 @@ export function AdminLayout() {
 
           <span className="hidden items-center gap-2 rounded-full border border-edge-strong bg-panel px-3 py-1 text-xs text-text-muted sm:inline-flex">
             <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
-            Platform admin
+            {t('platformAdmin')}
           </span>
         </header>
 

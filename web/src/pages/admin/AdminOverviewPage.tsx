@@ -4,6 +4,7 @@ import { ScrollIcon, ShieldIcon, StoreIcon, UsersIcon } from '@components/ui/ico
 import { PageSkeleton } from '@components/ui/Skeleton';
 import { useAuthStore } from '@stores/auth';
 import { type ComponentType } from 'react';
+import { useTranslation } from 'react-i18next';
 
 function StatCard({
   label,
@@ -29,43 +30,54 @@ function StatCard({
 
 /** Landing screen for a signed-in superuser — platform-wide counts, nothing shop-scoped. */
 export function AdminOverviewPage() {
+  const { t } = useTranslation('admin');
   const name = useAuthStore((state) => state.name);
   const { data, isLoading, isError } = useAdminStats();
 
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader
-        title={`Welcome back, ${name ?? 'there'}`}
-        description="Platform-wide shop and account counts."
+        title={t('overview.welcome', { name: name ?? t('overview.welcomeFallback') })}
+        description={t('overview.description')}
       />
 
       {isError ? (
-        <p className="text-sm text-rose-400">Unable to load platform stats.</p>
+        <p className="text-sm text-rose-400">{t('overview.loadError')}</p>
       ) : isLoading && !data ? (
         <PageSkeleton />
       ) : (
         <>
           <section className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
-              label="Pending review"
+              label={t('overview.pendingReview')}
               value={data?.shops_by_status.pending ?? 0}
               icon={ScrollIcon}
             />
             <StatCard
-              label="Active shops"
+              label={t('overview.activeShops')}
               value={data?.shops_by_status.active ?? 0}
               icon={StoreIcon}
             />
-            <StatCard label="Total users" value={data?.total_users ?? 0} icon={UsersIcon} />
-            <StatCard label="Superusers" value={data?.total_superusers ?? 0} icon={ShieldIcon} />
+            <StatCard
+              label={t('overview.totalUsers')}
+              value={data?.total_users ?? 0}
+              icon={UsersIcon}
+            />
+            <StatCard
+              label={t('overview.superusers')}
+              value={data?.total_superusers ?? 0}
+              icon={ShieldIcon}
+            />
           </section>
 
           <section className="rounded-2xl border border-edge-strong bg-card p-5">
-            <h2 className="mb-4 text-sm font-semibold text-text-secondary">Shops by status</h2>
+            <h2 className="mb-4 text-sm font-semibold text-text-secondary">
+              {t('overview.shopsByStatus')}
+            </h2>
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-5">
               {Object.entries(data?.shops_by_status ?? {}).map(([status, count]) => (
                 <div key={status}>
-                  <dt className="text-xs text-text-muted capitalize">{status}</dt>
+                  <dt className="text-xs text-text-muted">{t(`status.${status}`)}</dt>
                   <dd className="text-lg font-semibold text-text-primary">{count}</dd>
                 </div>
               ))}
