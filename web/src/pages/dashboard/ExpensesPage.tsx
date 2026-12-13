@@ -17,6 +17,7 @@ import { INPUT_CLASSES, NumberField, TextField } from '@components/ui/FormFields
 import { Modal } from '@components/ui/Modal';
 import { Pagination } from '@components/ui/Pagination';
 import { Select, type SelectOption } from '@components/ui/Select';
+import { TableSkeleton } from '@components/ui/Skeleton';
 import { toFieldErrors } from '@lib/apiErrors';
 import { formatCurrency, formatDate, todayIsoDate } from '@lib/format';
 import { useClampPage } from '@lib/useClampPage';
@@ -176,7 +177,7 @@ function ExpensesSection({ shopUid }: { shopUid: string }) {
       {isError ? (
         <p className="text-sm text-rose-400">Unable to load expenses.</p>
       ) : isLoading && !data ? (
-        <p className="text-sm text-text-muted">Loading expenses…</p>
+        <TableSkeleton />
       ) : !data || data.expenses.length === 0 ? (
         <EmptySection
           title="No expenses found"
@@ -226,7 +227,12 @@ function ExpensesSection({ shopUid }: { shopUid: string }) {
                         <Button variant="secondary" size="sm" onClick={() => setEditing(expense)}>
                           Edit
                         </Button>
-                        <Button variant="danger" size="sm" onClick={() => setDeleting(expense)}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="text-rose-500 hover:text-rose-500"
+                          onClick={() => setDeleting(expense)}
+                        >
                           Delete
                         </Button>
                       </div>

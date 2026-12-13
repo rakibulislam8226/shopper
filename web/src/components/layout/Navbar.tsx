@@ -19,7 +19,12 @@ export function Navbar() {
 
         <nav className="flex items-center gap-8">
           {NAV_ITEMS.map((item) => (
-            <NavLink key={item.path} to={item.path} end={item.path === '/'} className={navLinkClasses}>
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.path === '/'}
+              className={navLinkClasses}
+            >
               {item.label}
             </NavLink>
           ))}

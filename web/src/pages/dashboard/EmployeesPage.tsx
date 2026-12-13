@@ -20,10 +20,12 @@ import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
 import { Button } from '@components/ui/Button';
 import { FieldError } from '@components/ui/FieldError';
-import { LockIcon, PhoneIcon, SearchIcon, UserIcon, UsersIcon } from '@components/ui/icons';
+import { LockIcon, PhoneIcon, UserIcon, UsersIcon } from '@components/ui/icons';
 import { Modal } from '@components/ui/Modal';
 import { Pagination } from '@components/ui/Pagination';
+import { SearchInput } from '@components/ui/SearchInput';
 import { Select, type SelectOption } from '@components/ui/Select';
+import { TableSkeleton } from '@components/ui/Skeleton';
 import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { toFieldErrors } from '@lib/apiErrors';
 import { cn } from '@lib/cn';
@@ -101,7 +103,7 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
   // for at least 2 before it's sent as a filter at all.
   const q = debouncedSearch.length >= MIN_SEARCH_LENGTH ? debouncedSearch : '';
 
-  const { data, isLoading, isError } = useEmployees(shopUid, {
+  const { data, isLoading, isFetching, isError } = useEmployees(shopUid, {
     q,
     role: roleFilter === 'all' ? undefined : roleFilter,
     page,
@@ -128,19 +130,15 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 rounded-lg border border-edge-strong bg-inset px-3 py-2 focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-brand-ring">
-            <SearchIcon className="h-4 w-4 shrink-0 text-text-faint" />
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(event) => {
-                setSearchInput(event.target.value);
-                setPage(1);
-              }}
-              placeholder="Search by name or phone"
-              className="w-full bg-transparent text-lg text-text-primary outline-none placeholder:text-text-faint"
-            />
-          </div>
+          <SearchInput
+            value={searchInput}
+            onChange={(value) => {
+              setSearchInput(value);
+              setPage(1);
+            }}
+            loading={isFetching && searchInput.trim() !== ''}
+            placeholder="Search by name or phone"
+          />
           {searchInput.trim().length > 0 && searchInput.trim().length < MIN_SEARCH_LENGTH && (
             <p className="mt-1 text-xs text-text-faint">
               Type at least {MIN_SEARCH_LENGTH} characters to search.
@@ -178,7 +176,7 @@ function EmployeesSection({ shopUid }: { shopUid: string }) {
       )}
 
       {isLoading && !data ? (
-        <p className="text-sm text-text-muted">Loading employees…</p>
+        <TableSkeleton />
       ) : (
         <>
           <EmployeesTable
@@ -361,7 +359,12 @@ function EmployeesTable({
                       <Button variant="secondary" size="sm" onClick={() => onEditRole(employee)}>
                         Change role
                       </Button>
-                      <Button variant="danger" size="sm" onClick={() => onRemove(employee)}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="text-rose-500 hover:text-rose-500"
+                        onClick={() => onRemove(employee)}
+                      >
                         Remove
                       </Button>
                     </div>

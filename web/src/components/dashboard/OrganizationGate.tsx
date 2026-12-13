@@ -1,5 +1,6 @@
 import { useShopStatus } from '@api/shops';
 import { WarningIcon } from '@components/ui/icons';
+import { Spinner } from '@components/ui/Spinner';
 import { useAuthStore } from '@stores/auth';
 import { type ReactNode } from 'react';
 
@@ -19,7 +20,11 @@ export function OrganizationGate({ children }: { children: ReactNode }) {
   // Hold the screen until the status is known: a non-active shop's data
   // calls are refused, so rendering early would only flash errors.
   if (isLoading) {
-    return <p className="py-16 text-center text-sm text-text-muted">Loading…</p>;
+    return (
+      <div className="flex justify-center py-24 text-text-faint" role="status" aria-label="Loading">
+        <Spinner className="h-5 w-5" />
+      </div>
+    );
   }
   if (shop && shop.status !== 'active') {
     return (

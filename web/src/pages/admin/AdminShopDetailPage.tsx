@@ -12,6 +12,7 @@ import { type Shop } from '@api/shops';
 import { PageHeader } from '@components/dashboard/PageHeader';
 import { Button } from '@components/ui/Button';
 import { ArrowLeftIcon, FileIcon, UserIcon } from '@components/ui/icons';
+import { PageSkeleton } from '@components/ui/Skeleton';
 import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { formatCurrency, formatDateTime } from '@lib/format';
 import { useState } from 'react';
@@ -66,7 +67,7 @@ export function AdminShopDetailPage() {
       {isError ? (
         <p className="text-sm text-rose-400">Unable to load this shop.</p>
       ) : isLoading || !data ? (
-        <p className="text-sm text-text-muted">Loading…</p>
+        <PageSkeleton />
       ) : (
         <>
           <PageHeader title={data.shop.name} description={data.shop.slug} />
@@ -87,9 +88,7 @@ export function AdminShopDetailPage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <p className="text-xs font-medium tracking-wide text-text-muted uppercase">
-                  Owner
-                </p>
+                <p className="text-xs font-medium tracking-wide text-text-muted uppercase">Owner</p>
                 <p className="mt-1 text-text-secondary">{data.owner?.name ?? 'Unknown'}</p>
                 <p className="text-xs text-text-muted">{data.owner?.phone ?? ''}</p>
               </div>

@@ -17,9 +17,11 @@ import { Combobox } from '@components/ui/Combobox';
 import { FieldError } from '@components/ui/FieldError';
 import { FieldLabel } from '@components/ui/FieldLabel';
 import { INPUT_CLASSES, NumberField, TextField } from '@components/ui/FormFields';
+import { ChevronRightIcon } from '@components/ui/icons';
 import { Modal } from '@components/ui/Modal';
 import { Pagination } from '@components/ui/Pagination';
 import { Select, type SelectOption } from '@components/ui/Select';
+import { TableSkeleton } from '@components/ui/Skeleton';
 import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { toFieldErrors } from '@lib/apiErrors';
 import { cn } from '@lib/cn';
@@ -27,6 +29,7 @@ import { formatCurrency, formatDate, formatDateTime, todayIsoDate } from '@lib/f
 import { useClampPage } from '@lib/useClampPage';
 import { useAuthStore } from '@stores/auth';
 import { type FormEvent, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 
 const PAGE_SIZE = 10;
 const ALL = 'all';
@@ -109,8 +112,8 @@ function InventorySection({ shopUid }: { shopUid: string }) {
   const [productFilter, setProductFilter] = useState<string>(ALL);
   const [showStockIn, setShowStockIn] = useState(false);
   const [showStockOut, setShowStockOut] = useState(false);
-  const [adjusting, setAdjusting] = useState<InventoryBatch | null>(null);
-  const [returning, setReturning] = useState<InventoryBatch | null>(null);
+  const [batchStatus, setBatchStatus] = useState<BatchStatusFilter>('open');
+  const [movementType, setMovementType] = useState<InventoryMovementType | typeof ALL>(ALL);
 
   const {
     options: productOptions,
@@ -128,7 +131,7 @@ function InventorySection({ shopUid }: { shopUid: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex rounded-lg border border-edge-strong bg-inset p-1">
+        <div className="flex h-10 items-stretch rounded-lg border border-edge-strong bg-inset p-1">
           {(canManage
             ? (['batches', 'movements', 'returns'] as const)
             : (['batches', 'movements'] as const)
@@ -138,7 +141,7 @@ function InventorySection({ shopUid }: { shopUid: string }) {
               type="button"
               onClick={() => setTab(value)}
               className={cn(
-                'cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors',
+                'cursor-pointer rounded-md px-3.5 text-sm font-medium transition-colors',
                 tab === value
                   ? 'bg-elevated text-text-primary shadow-sm'
                   : 'text-text-muted hover:text-text-secondary',
@@ -148,6 +151,27 @@ function InventorySection({ shopUid }: { shopUid: string }) {
             </button>
           ))}
         </div>
+
+        {tab === 'batches' && (
+          <div className="w-40">
+            <Select
+              size="sm"
+              value={batchStatus}
+              onChange={setBatchStatus}
+              options={BATCH_STATUS_OPTIONS}
+            />
+          </div>
+        )}
+        {tab === 'movements' && (
+          <div className="w-44">
+            <Select
+              size="sm"
+              value={movementType}
+              onChange={setMovementType}
+              options={MOVEMENT_TYPE_OPTIONS}
+            />
+          </div>
+        )}
 
         <div className="min-w-56 flex-1">
           <Combobox
@@ -175,18 +199,18 @@ function InventorySection({ shopUid }: { shopUid: string }) {
 
       {tab === 'batches' ? (
         <BatchesPanel
-          key={`batches-${productFilter}`}
+          key={`batches-${productFilter}-${batchStatus}`}
           shopUid={shopUid}
           productUid={productUid}
+          status={batchStatus}
           canManage={canManage}
-          onAdjust={setAdjusting}
-          onReturn={setReturning}
         />
       ) : tab === 'movements' ? (
         <MovementsPanel
-          key={`movements-${productFilter}`}
+          key={`movements-${productFilter}-${movementType}`}
           shopUid={shopUid}
           productUid={productUid}
+          type={movementType}
         />
       ) : (
         <SupplierReturnsPanel
@@ -211,32 +235,6 @@ function InventorySection({ shopUid }: { shopUid: string }) {
           onDone={() => setShowStockOut(false)}
         />
       </Modal>
-
-      <Modal
-        open={adjusting !== null}
-        onClose={() => setAdjusting(null)}
-        title="Adjust batch"
-        size="md"
-      >
-        {adjusting && (
-          <AdjustBatchForm shopUid={shopUid} batch={adjusting} onDone={() => setAdjusting(null)} />
-        )}
-      </Modal>
-
-      <Modal
-        open={returning !== null}
-        onClose={() => setReturning(null)}
-        title="Return to supplier"
-        size="md"
-      >
-        {returning && (
-          <SupplierReturnForm
-            shopUid={shopUid}
-            batch={returning}
-            onDone={() => setReturning(null)}
-          />
-        )}
-      </Modal>
     </div>
   );
 }
@@ -244,17 +242,15 @@ function InventorySection({ shopUid }: { shopUid: string }) {
 function BatchesPanel({
   shopUid,
   productUid,
+  status,
   canManage,
-  onAdjust,
-  onReturn,
 }: {
   shopUid: string;
   productUid?: string;
+  status: BatchStatusFilter;
   canManage: boolean;
-  onAdjust: (batch: InventoryBatch) => void;
-  onReturn: (batch: InventoryBatch) => void;
 }) {
-  const [status, setStatus] = useState<BatchStatusFilter>('open');
+  const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const { data, isLoading, isError } = useInventoryBatches(shopUid, {
     productUid,
@@ -267,22 +263,10 @@ function BatchesPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="w-40">
-        <Select
-          size="sm"
-          value={status}
-          onChange={(value) => {
-            setStatus(value);
-            setPage(1);
-          }}
-          options={BATCH_STATUS_OPTIONS}
-        />
-      </div>
-
       {isError ? (
         <p className="text-sm text-rose-400">Unable to load batches.</p>
       ) : isLoading && !data ? (
-        <p className="text-sm text-text-muted">Loading batches…</p>
+        <TableSkeleton />
       ) : !data || data.batches.length === 0 ? (
         <EmptySection
           title="No batches found"
@@ -306,20 +290,28 @@ function BatchesPanel({
                   {showCost && <th className="px-4 py-3 font-medium">Total cost</th>}
                   <th className="px-4 py-3 font-medium">Min. price</th>
                   <th className="px-4 py-3 font-medium">Bought</th>
-                  {canManage && (
-                    <th className="px-4 py-3 font-medium">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  )}
+                  <th className="px-4 py-3 font-medium">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {data.batches.map((batch) => {
                   const depleted = Number(batch.remaining_quantity) === 0;
                   return (
-                    <tr key={batch.uid} className="border-b border-edge-strong last:border-0">
+                    <tr
+                      key={batch.uid}
+                      onClick={() => void navigate(batchPath(batch.uid))}
+                      className="cursor-pointer border-b border-edge-strong last:border-0"
+                    >
                       <td className="px-4 py-3">
-                        <p className="font-medium text-text-secondary">{batch.product.name}</p>
+                        <Link
+                          to={batchPath(batch.uid)}
+                          onClick={(event) => event.stopPropagation()}
+                          className="font-medium text-text-secondary hover:text-text-primary"
+                        >
+                          {batch.product.name}
+                        </Link>
                         {batch.product.sku && (
                           <p className="text-xs text-text-muted">{batch.product.sku}</p>
                         )}
@@ -355,20 +347,9 @@ function BatchesPanel({
                           <p className="text-xs text-text-muted">{batch.supplier_name}</p>
                         )}
                       </td>
-                      {canManage && (
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <div className="flex justify-end gap-2">
-                            <Button variant="secondary" size="sm" onClick={() => onAdjust(batch)}>
-                              Adjust
-                            </Button>
-                            {!depleted && (
-                              <Button variant="secondary" size="sm" onClick={() => onReturn(batch)}>
-                                Return
-                              </Button>
-                            )}
-                          </div>
-                        </td>
-                      )}
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <ChevronRightIcon className="ml-auto h-4 w-4 text-text-faint" />
+                      </td>
                     </tr>
                   );
                 })}
@@ -382,11 +363,26 @@ function BatchesPanel({
   );
 }
 
-function MovementsPanel({ shopUid, productUid }: { shopUid: string; productUid?: string }) {
-  const [type, setType] = useState<InventoryMovementType | typeof ALL>(ALL);
+export function MovementsPanel({
+  shopUid,
+  productUid,
+  batchUid,
+  type: controlledType,
+}: {
+  shopUid: string;
+  productUid?: string;
+  /** Scope to one batch: the product column is then redundant and hidden. */
+  batchUid?: string;
+  /** Set when the page's toolbar owns the type filter; otherwise it renders its own. */
+  type?: InventoryMovementType | typeof ALL;
+}) {
+  const [ownType, setOwnType] = useState<InventoryMovementType | typeof ALL>(ALL);
+  const type = controlledType ?? ownType;
   const [page, setPage] = useState(1);
+  const showProduct = !batchUid;
   const { data, isLoading, isError } = useInventoryMovements(shopUid, {
     productUid,
+    batchUid,
     type: type === ALL ? undefined : type,
     page,
     limit: PAGE_SIZE,
@@ -394,22 +390,24 @@ function MovementsPanel({ shopUid, productUid }: { shopUid: string; productUid?:
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="w-44">
-        <Select
-          size="sm"
-          value={type}
-          onChange={(value) => {
-            setType(value);
-            setPage(1);
-          }}
-          options={MOVEMENT_TYPE_OPTIONS}
-        />
-      </div>
+      {controlledType === undefined && (
+        <div className="w-44">
+          <Select
+            size="sm"
+            value={type}
+            onChange={(value) => {
+              setOwnType(value);
+              setPage(1);
+            }}
+            options={MOVEMENT_TYPE_OPTIONS}
+          />
+        </div>
+      )}
 
       {isError ? (
         <p className="text-sm text-rose-400">Unable to load movements.</p>
       ) : isLoading && !data ? (
-        <p className="text-sm text-text-muted">Loading movements…</p>
+        <TableSkeleton />
       ) : !data || data.movements.length === 0 ? (
         <EmptySection title="No movements yet" description="Stock changes will appear here." />
       ) : (
@@ -419,7 +417,7 @@ function MovementsPanel({ shopUid, productUid }: { shopUid: string; productUid?:
               <thead>
                 <tr className="border-b border-edge-strong text-xs text-text-muted">
                   <th className="px-4 py-3 font-medium">When</th>
-                  <th className="px-4 py-3 font-medium">Product</th>
+                  {showProduct && <th className="px-4 py-3 font-medium">Product</th>}
                   <th className="px-4 py-3 font-medium">Type</th>
                   <th className="px-4 py-3 font-medium">Change</th>
                   <th className="px-4 py-3 font-medium">Batch balance</th>
@@ -436,9 +434,11 @@ function MovementsPanel({ shopUid, productUid }: { shopUid: string; productUid?:
                       <td className="px-4 py-3 whitespace-nowrap text-text-secondary">
                         {formatDateTime(movement.created_at)}
                       </td>
-                      <td className="px-4 py-3 font-medium text-text-secondary">
-                        {movement.product.name}
-                      </td>
+                      {showProduct && (
+                        <td className="px-4 py-3 font-medium text-text-secondary">
+                          {movement.product.name}
+                        </td>
+                      )}
                       <td className="px-4 py-3">
                         <StatusPill label={meta.label} tone={meta.tone} />
                       </td>
@@ -498,6 +498,10 @@ interface BatchCost {
  * the cent so selling at that price never loses money. Whole cents throughout
  * to avoid float drift. Null until quantity and price are filled in.
  */
+function batchPath(batchUid: string): string {
+  return `/dashboard/inventory/batches/${batchUid}`;
+}
+
 function batchCostOf(
   quantity: string,
   price: string,
@@ -846,7 +850,7 @@ function StockOutForm({
   );
 }
 
-function AdjustBatchForm({
+export function AdjustBatchForm({
   shopUid,
   batch,
   onDone,
@@ -935,12 +939,12 @@ function SupplierReturnsPanel({ shopUid, productUid }: { shopUid: string; produc
   });
 
   if (isError) return <p className="text-sm text-rose-400">Unable to load supplier returns.</p>;
-  if (isLoading && !data) return <p className="text-sm text-text-muted">Loading returns…</p>;
+  if (isLoading && !data) return <TableSkeleton />;
   if (!data || data.returns.length === 0) {
     return (
       <EmptySection
         title="No supplier returns"
-        description="Use Return on a batch to send stock back to the supplier."
+        description="Open a batch and use Return to supplier to send stock back."
       />
     );
   }
@@ -1005,7 +1009,7 @@ function SupplierReturnsPanel({ shopUid, productUid }: { shopUid: string; produc
   );
 }
 
-function SupplierReturnForm({
+export function SupplierReturnForm({
   shopUid,
   batch,
   onDone,

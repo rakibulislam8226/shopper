@@ -121,7 +121,9 @@ export function LandingPage() {
           <dl className="mt-14 grid w-full grid-cols-3 gap-4 border-t border-edge pt-8">
             {STATS.map((stat) => (
               <div key={stat.label} className="flex flex-col items-center gap-1">
-                <dt className="text-xl font-semibold text-text-primary sm:text-2xl">{stat.value}</dt>
+                <dt className="text-xl font-semibold text-text-primary sm:text-2xl">
+                  {stat.value}
+                </dt>
                 <dd className="text-center text-xs text-text-muted">{stat.label}</dd>
               </div>
             ))}

@@ -125,9 +125,7 @@ export function AuthCard({ mode, signIn, signUp }: AuthCardProps) {
             <span className="pointer-events-auto relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/20 backdrop-blur">
               <BrandMarkIcon className="h-6 w-6" />
             </span>
-            <h2 className="relative text-2xl font-bold tracking-tight text-white">
-              {copy.title}
-            </h2>
+            <h2 className="relative text-2xl font-bold tracking-tight text-white">{copy.title}</h2>
             <p className="relative max-w-xs text-sm leading-relaxed text-white/85">{copy.body}</p>
             <Link
               to={copy.to}

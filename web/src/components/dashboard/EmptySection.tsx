@@ -18,7 +18,7 @@ export function EmptySection({ title, description }: { title: string; descriptio
           className="h-6 w-6"
           aria-hidden="true"
         >
-          <path d="M12 8v5M12 16h.01M12 3l9 16H3l9-16z" />
+          <path d="M3 13h5l1.5 3h5l1.5-3h5M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6l2.5-8z" />
         </svg>
       </span>
       <h2 className="text-base font-semibold text-text-secondary">{title}</h2>

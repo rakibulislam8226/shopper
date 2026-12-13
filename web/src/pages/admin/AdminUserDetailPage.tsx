@@ -3,6 +3,7 @@ import { type MembershipRole } from '@api/memberships';
 import { PageHeader } from '@components/dashboard/PageHeader';
 import { Button } from '@components/ui/Button';
 import { ArrowLeftIcon, ShieldIcon, StoreIcon } from '@components/ui/icons';
+import { PageSkeleton } from '@components/ui/Skeleton';
 import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { formatDateTime } from '@lib/format';
 import { Link, useParams } from 'react-router-dom';
@@ -33,7 +34,7 @@ export function AdminUserDetailPage() {
       {isError ? (
         <p className="text-sm text-rose-400">Unable to load this user.</p>
       ) : isLoading || !user ? (
-        <p className="text-sm text-text-muted">Loading…</p>
+        <PageSkeleton />
       ) : (
         <>
           <PageHeader title={user.name} description={user.phone} />

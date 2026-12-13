@@ -118,10 +118,13 @@ async def list_movements(
     movement_type: InventoryMovementType | None,
     page: int,
     limit: int,
+    batch_id: int | None = None,
 ) -> tuple[list[tuple[InventoryMovementLog, Product, InventoryBatch, User]], int]:
     conditions = [InventoryMovementLog.shop_id == shop_id]
     if product_id is not None:
         conditions.append(InventoryMovementLog.product_id == product_id)
+    if batch_id is not None:
+        conditions.append(InventoryMovementLog.inventory_batch_id == batch_id)
     if movement_type is not None:
         conditions.append(InventoryMovementLog.type == movement_type)
 

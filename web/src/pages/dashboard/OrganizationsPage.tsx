@@ -1,6 +1,7 @@
 import { type MyShop, useMyShops, useSwitchShop } from '@api/auth';
 import { PageHeader } from '@components/dashboard/PageHeader';
 import { Button } from '@components/ui/Button';
+import { PageSkeleton } from '@components/ui/Skeleton';
 import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { useAuthStore } from '@stores/auth';
 import { Navigate, useNavigate } from 'react-router-dom';
@@ -31,7 +32,7 @@ export function OrganizationsPage() {
   const { switchTo, isPending, pendingUid } = useSwitchShop();
 
   if (isLoading) {
-    return <p className="mx-auto max-w-4xl text-sm text-text-muted">Loading your shops…</p>;
+    return <PageSkeleton />;
   }
   if (isError) {
     return <p className="mx-auto max-w-4xl text-sm text-rose-400">Unable to load your shops.</p>;

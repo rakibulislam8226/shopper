@@ -3,8 +3,12 @@ import { FieldLabel } from '@components/ui/FieldLabel';
 import { type ReactNode } from 'react';
 
 /** Shared chrome for the dashboard's form inputs. */
-export const INPUT_CLASSES =
-  'rounded-lg border border-edge-strong bg-inset px-3.5 py-3 text-base text-text-primary outline-none focus:border-indigo-500 focus:ring-4 focus:ring-brand-ring';
+const FIELD_CHROME =
+  'rounded-lg border border-edge-strong bg-inset px-3.5 text-[0.9375rem] text-text-primary shadow-xs outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-text-faint hover:border-text-faint/40 focus:border-brand focus:ring-4 focus:ring-brand-ring';
+
+export const TEXTAREA_CLASSES = `${FIELD_CHROME} py-2.5 leading-relaxed`;
+
+export const INPUT_CLASSES = `h-11 ${FIELD_CHROME}`;
 
 /** Amounts are never negative: drop a typed minus sign. */
 function nonNegative(value: string): string {

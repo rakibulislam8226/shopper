@@ -4,6 +4,7 @@ import { AppearancePage } from '@pages/dashboard/AppearancePage';
 import { AuditPage } from '@pages/dashboard/AuditPage';
 import { EmployeesPage } from '@pages/dashboard/EmployeesPage';
 import { ExpensesPage } from '@pages/dashboard/ExpensesPage';
+import { InventoryBatchPage } from '@pages/dashboard/InventoryBatchPage';
 import { InventoryPage } from '@pages/dashboard/InventoryPage';
 import { OrganizationsPage } from '@pages/dashboard/OrganizationsPage';
 import { OverviewPage } from '@pages/dashboard/OverviewPage';
@@ -26,6 +27,7 @@ export function createDashboardRoutes(routes: RoutePaths): RouteObject[] {
             { path: routes.dashboard.root, element: <OverviewPage /> },
             { path: routes.dashboard.products, element: <ProductsPage /> },
             { path: routes.dashboard.inventory, element: <InventoryPage /> },
+            { path: routes.dashboard.inventoryBatch, element: <InventoryBatchPage /> },
             { path: routes.dashboard.sales, element: <SalesPage /> },
             { path: routes.dashboard.expenses, element: <ExpensesPage /> },
             { path: routes.dashboard.employees, element: <EmployeesPage /> },

@@ -43,6 +43,19 @@ async def list_batches(
     return success_response(data=result.model_dump(mode="json"), meta=meta)
 
 
+@router.get("/{shop_uid}/inventory/batches/{batch_uid}", summary="One inventory batch")
+async def get_batch(
+    shop_uid: UUID,
+    batch_uid: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> JSONResponse:
+    result = await service.get_batch(
+        db, shop_uid=shop_uid, user_id=current_user.id, batch_uid=batch_uid
+    )
+    return success_response(data=result.model_dump(mode="json"))
+
+
 @router.post("/{shop_uid}/inventory/batches", summary="Stock in: receive a new batch")
 async def stock_in(
     shop_uid: UUID,
@@ -91,6 +104,7 @@ async def stock_out(
 async def list_movements(
     shop_uid: UUID,
     product_uid: UUID | None = Query(default=None),
+    batch_uid: UUID | None = Query(default=None),
     movement_type: InventoryMovementType | None = Query(default=None, alias="type"),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
@@ -105,6 +119,7 @@ async def list_movements(
         movement_type=movement_type,
         page=page,
         limit=limit,
+        batch_uid=batch_uid,
     )
     meta = PaginationMeta.create(page=page, limit=limit, total=total)
     return success_response(data=result.model_dump(mode="json"), meta=meta)

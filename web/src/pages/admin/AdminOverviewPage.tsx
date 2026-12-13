@@ -1,6 +1,7 @@
 import { useAdminStats } from '@api/admin';
 import { PageHeader } from '@components/dashboard/PageHeader';
 import { ScrollIcon, ShieldIcon, StoreIcon, UsersIcon } from '@components/ui/icons';
+import { PageSkeleton } from '@components/ui/Skeleton';
 import { useAuthStore } from '@stores/auth';
 import { type ComponentType } from 'react';
 
@@ -41,12 +42,20 @@ export function AdminOverviewPage() {
       {isError ? (
         <p className="text-sm text-rose-400">Unable to load platform stats.</p>
       ) : isLoading && !data ? (
-        <p className="text-sm text-text-muted">Loading…</p>
+        <PageSkeleton />
       ) : (
         <>
           <section className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Pending review" value={data?.shops_by_status.pending ?? 0} icon={ScrollIcon} />
-            <StatCard label="Active shops" value={data?.shops_by_status.active ?? 0} icon={StoreIcon} />
+            <StatCard
+              label="Pending review"
+              value={data?.shops_by_status.pending ?? 0}
+              icon={ScrollIcon}
+            />
+            <StatCard
+              label="Active shops"
+              value={data?.shops_by_status.active ?? 0}
+              icon={StoreIcon}
+            />
             <StatCard label="Total users" value={data?.total_users ?? 0} icon={UsersIcon} />
             <StatCard label="Superusers" value={data?.total_superusers ?? 0} icon={ShieldIcon} />
           </section>

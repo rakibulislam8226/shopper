@@ -16,6 +16,11 @@
     /* ~17px base instead of the browser default 16px — every rem-based
        Tailwind text utility scales up from here, app-wide. */
     font-size: 106.25%;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
@@ -24,6 +29,39 @@
     background-color: var(--color-surface);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  /* Figures line up in columns of money and counts. */
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  tbody > tr {
+    transition: background-color 120ms ease;
+  }
+
+  tbody > tr:hover {
+    background-color: var(--color-panel);
+  }
+
+  ::selection {
+    background-color: var(--color-brand-ring);
+  }
+
+  /* Thin, quiet scrollbars instead of the platform's chunky ones. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-edge-strong) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 
   /* Tailwind v4 resets buttons to the default arrow. Anything clickable gets

@@ -3,6 +3,7 @@ import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
 import { Button } from '@components/ui/Button';
 import { ImageIcon } from '@components/ui/icons';
+import { PageSkeleton } from '@components/ui/Skeleton';
 import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { useAuthStore } from '@stores/auth';
 import { type FormEvent, useRef, useState } from 'react';
@@ -56,7 +57,7 @@ function ShopProfileForm({ shopUid }: { shopUid: string }) {
   }
 
   if (isLoading) {
-    return <p className="text-sm text-text-muted">Loading shop profile…</p>;
+    return <PageSkeleton />;
   }
 
   if (isError || !data) {

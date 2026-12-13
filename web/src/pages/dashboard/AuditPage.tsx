@@ -4,6 +4,7 @@ import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
 import { Pagination } from '@components/ui/Pagination';
 import { Select, type SelectOption } from '@components/ui/Select';
+import { TableSkeleton } from '@components/ui/Skeleton';
 import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { formatCurrency, formatDate, formatDateTime } from '@lib/format';
 import { useAuthStore } from '@stores/auth';
@@ -281,7 +282,7 @@ function AuditSection({ shopUid }: { shopUid: string }) {
       {isError ? (
         <p className="text-sm text-rose-400">Unable to load the audit log.</p>
       ) : isLoading && !data ? (
-        <p className="text-sm text-text-muted">Loading history…</p>
+        <TableSkeleton />
       ) : !data || data.entries.length === 0 ? (
         <EmptySection
           title="Nothing recorded"

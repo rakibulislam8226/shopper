@@ -38,6 +38,7 @@ from app.modules.inventory.repository import list_batches as list_batches_repo
 from app.modules.inventory.repository import list_movements as list_movements_repo
 from app.modules.inventory.schemas import (
     AdjustBatchRequest,
+    BatchDetailResponse,
     BatchesListResponse,
     InventoryBatchPublic,
     InventoryMovementPublic,
@@ -228,6 +229,26 @@ async def list_batches(
     )
 
 
+async def _require_batch(db: AsyncSession, *, shop_id: int, batch_uid: UUID) -> InventoryBatch:
+    batch = await get_batch_by_uid(db, shop_id=shop_id, uid=batch_uid)
+    if batch is None:
+        raise AppError(_BATCH_NOT_FOUND, status_code=status.HTTP_404_NOT_FOUND, field="batch_uid")
+    return batch
+
+
+async def get_batch(
+    db: AsyncSession, *, shop_uid: UUID, user_id: int, batch_uid: UUID
+) -> BatchDetailResponse:
+    shop, membership = await _require_member(db, shop_uid=shop_uid, user_id=user_id)
+    batch = await _require_batch(db, shop_id=shop.id, batch_uid=batch_uid)
+    product = await db.get(Product, batch.product_id)
+    assert product is not None  # NOT NULL foreign key
+    return BatchDetailResponse(
+        batch=_batch_public(batch, product, show_cost=membership.role != MembershipRole.SALESMAN),
+        viewer_role=membership.role,
+    )
+
+
 async def list_movements(
     db: AsyncSession,
     *,
@@ -237,9 +258,15 @@ async def list_movements(
     movement_type: InventoryMovementType | None,
     page: int,
     limit: int,
+    batch_uid: UUID | None = None,
 ) -> tuple[MovementsListResponse, int]:
     shop, membership = await _require_member(db, shop_uid=shop_uid, user_id=user_id)
     product_id = await _resolve_product_id(db, shop_id=shop.id, product_uid=product_uid)
+    batch_id = (
+        (await _require_batch(db, shop_id=shop.id, batch_uid=batch_uid)).id
+        if batch_uid is not None
+        else None
+    )
     rows, total = await list_movements_repo(
         db,
         shop_id=shop.id,
@@ -247,6 +274,7 @@ async def list_movements(
         movement_type=movement_type,
         page=page,
         limit=limit,
+        batch_id=batch_id,
     )
     return (
         MovementsListResponse(

@@ -3,6 +3,7 @@ import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
 import { Button } from '@components/ui/Button';
 import { CheckIcon, FileIcon } from '@components/ui/icons';
+import { PageSkeleton } from '@components/ui/Skeleton';
 import { useAuthStore } from '@stores/auth';
 import { useRef, useState } from 'react';
 
@@ -47,7 +48,7 @@ function DocumentsSection({ shopUid }: { shopUid: string }) {
   const [pendingUpload, setPendingUpload] = useState<ShopDocumentType | null>(null);
 
   if (isLoading) {
-    return <p className="text-sm text-text-muted">Loading documents…</p>;
+    return <PageSkeleton />;
   }
 
   if (isError || !data) {

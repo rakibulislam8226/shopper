@@ -93,23 +93,38 @@ export interface MovementsPageData {
   meta: PaginationMeta;
 }
 
+/** One batch. Keyed under `inventory-batches` so every stock change refreshes it. */
+export function useInventoryBatch(shopUid: string | null, batchUid: string | undefined) {
+  return useQuery({
+    queryKey: ['inventory-batches', shopUid, 'detail', batchUid],
+    queryFn: async () => {
+      const response = await axios.get<
+        ApiResponse<{ batch: InventoryBatch; viewer_role: MembershipRole }>
+      >(`/shops/${shopUid}/inventory/batches/${batchUid}`);
+      return response.data.data ?? null;
+    },
+    enabled: Boolean(shopUid && batchUid),
+  });
+}
+
 export interface MovementsQuery {
   productUid?: string;
+  batchUid?: string;
   type?: InventoryMovementType;
   page?: number;
   limit?: number;
 }
 
 export function useInventoryMovements(shopUid: string | null, query: MovementsQuery = {}) {
-  const { productUid, type, page = 1, limit = 10 } = query;
+  const { productUid, batchUid, type, page = 1, limit = 10 } = query;
 
   return useQuery({
-    queryKey: ['inventory-movements', shopUid, { productUid, type, page, limit }],
+    queryKey: ['inventory-movements', shopUid, { productUid, batchUid, type, page, limit }],
     queryFn: async (): Promise<MovementsPageData | null> => {
       const response = await axios.get<
         ApiResponse<{ movements: InventoryMovement[]; viewer_role: MembershipRole }>
       >(`/shops/${shopUid}/inventory/movements`, {
-        params: { product_uid: productUid, type, page, limit },
+        params: { product_uid: productUid, batch_uid: batchUid, type, page, limit },
       });
       if (!response.data.data) return null;
       return { ...response.data.data, meta: response.data.meta ?? EMPTY_META(page, limit) };

@@ -5,7 +5,12 @@ import { cn } from '@lib/cn';
 import { type ThemeMode } from '@lib/theme';
 import { type ComponentType } from 'react';
 
-const OPTIONS: { mode: ThemeMode; label: string; description: string; icon: ComponentType<IconProps> }[] = [
+const OPTIONS: {
+  mode: ThemeMode;
+  label: string;
+  description: string;
+  icon: ComponentType<IconProps>;
+}[] = [
   { mode: 'light', label: 'Light', description: 'Bright background, dark text.', icon: SunIcon },
   { mode: 'dark', label: 'Dark', description: 'Dark background, light text.', icon: MoonIcon },
   {
@@ -18,8 +23,23 @@ const OPTIONS: { mode: ThemeMode; label: string; description: string; icon: Comp
 
 function SystemIcon(props: IconProps) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true" {...props}>
-      <rect x="2" y="4" width="20" height="13" rx="2" strokeLinecap="round" strokeLinejoin="round" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      aria-hidden="true"
+      {...props}
+    >
+      <rect
+        x="2"
+        y="4"
+        width="20"
+        height="13"
+        rx="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
       <path d="M8 21h8M12 17v4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );

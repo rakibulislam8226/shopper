@@ -2,9 +2,11 @@ import { type AdminShopSummary, useAdminShops } from '@api/admin';
 import { type Shop } from '@api/shops';
 import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
-import { SearchIcon, StoreIcon } from '@components/ui/icons';
+import { StoreIcon } from '@components/ui/icons';
 import { Pagination } from '@components/ui/Pagination';
+import { SearchInput } from '@components/ui/SearchInput';
 import { Select, type SelectOption } from '@components/ui/Select';
+import { TableSkeleton } from '@components/ui/Skeleton';
 import { StatusPill, type StatusTone } from '@components/ui/StatusPill';
 import { formatDateTime } from '@lib/format';
 import { useDebouncedValue } from '@lib/useDebouncedValue';
@@ -40,7 +42,7 @@ export function AdminShopsPage() {
   const debouncedSearch = useDebouncedValue(searchInput.trim());
   const q = debouncedSearch.length >= MIN_SEARCH_LENGTH ? debouncedSearch : '';
 
-  const { data, isLoading, isError } = useAdminShops({
+  const { data, isLoading, isFetching, isError } = useAdminShops({
     status: statusFilter === 'all' ? undefined : statusFilter,
     q,
     page,
@@ -56,19 +58,15 @@ export function AdminShopsPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 rounded-lg border border-edge-strong bg-inset px-3 py-2 focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-brand-ring">
-            <SearchIcon className="h-4 w-4 shrink-0 text-text-faint" />
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(event) => {
-                setSearchInput(event.target.value);
-                setPage(1);
-              }}
-              placeholder="Search by shop or owner"
-              className="w-full bg-transparent text-lg text-text-primary outline-none placeholder:text-text-faint"
-            />
-          </div>
+          <SearchInput
+            value={searchInput}
+            onChange={(value) => {
+              setSearchInput(value);
+              setPage(1);
+            }}
+            loading={isFetching && searchInput.trim() !== ''}
+            placeholder="Search by shop or owner"
+          />
         </div>
 
         <div className="w-48 shrink-0">
@@ -87,7 +85,7 @@ export function AdminShopsPage() {
       {isError ? (
         <p className="text-sm text-rose-400">Unable to load shops.</p>
       ) : isLoading && !data ? (
-        <p className="text-sm text-text-muted">Loading shops…</p>
+        <TableSkeleton />
       ) : (
         <>
           <ShopsTable
@@ -110,10 +108,7 @@ function ShopsTable({
 }) {
   if (shops.length === 0) {
     return (
-      <EmptySection
-        title="No shops found"
-        description="Try a different search or status filter."
-      />
+      <EmptySection title="No shops found" description="Try a different search or status filter." />
     );
   }
 

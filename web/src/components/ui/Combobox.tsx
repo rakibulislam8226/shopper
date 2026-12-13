@@ -4,6 +4,7 @@ import { cn } from '@lib/cn';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
 import { CheckIcon, ChevronDownIcon, SearchIcon } from './icons';
+import { Spinner } from './Spinner';
 
 export interface ComboboxOption {
   value: string;
@@ -39,8 +40,8 @@ export interface ComboboxProps {
 }
 
 const FIELD_SIZE: Record<'sm' | 'md', string> = {
-  sm: 'gap-2 px-3 py-2 text-sm',
-  md: 'gap-2.5 px-3.5 py-3 text-base',
+  sm: 'h-10 gap-2 px-3 text-sm',
+  md: 'h-11 gap-2.5 px-3.5 text-[0.9375rem]',
 };
 
 /**
@@ -176,13 +177,13 @@ export function Combobox({
         <div
           onClick={() => inputRef.current?.focus()}
           className={cn(
-            'flex cursor-text items-center rounded-lg border bg-inset transition-colors duration-150',
+            'flex cursor-text items-center rounded-lg border bg-inset shadow-xs transition-[border-color,box-shadow] duration-150',
             FIELD_SIZE[size],
             error
               ? 'border-rose-500/60'
               : open
-                ? 'border-indigo-500 ring-4 ring-brand-ring'
-                : 'border-edge-strong',
+                ? 'border-brand ring-4 ring-brand-ring'
+                : 'border-edge-strong hover:border-text-faint/40',
           )}
         >
           {open && <SearchIcon className="h-4 w-4 shrink-0 text-text-faint" />}
@@ -206,19 +207,23 @@ export function Combobox({
             placeholder={open && selected ? selected.label : placeholder}
             className="w-full min-w-0 truncate bg-transparent text-text-primary outline-none placeholder:text-text-faint"
           />
-          <ChevronDownIcon
-            className={cn(
-              'h-4 w-4 shrink-0 text-text-faint transition-transform duration-150',
-              open && 'rotate-180',
-            )}
-          />
+          {loading && open ? (
+            <Spinner className="h-4 w-4 shrink-0 text-text-faint" />
+          ) : (
+            <ChevronDownIcon
+              className={cn(
+                'h-4 w-4 shrink-0 text-text-faint transition-transform duration-150',
+                open && 'rotate-180',
+              )}
+            />
+          )}
         </div>
 
         {open && (
           <ul
             id={listId}
             role="listbox"
-            className="absolute z-30 mt-1.5 max-h-72 w-full overflow-y-auto rounded-lg border border-edge-strong bg-elevated py-1 shadow-xl"
+            className="absolute z-30 mt-1.5 max-h-72 w-full origin-top animate-pop-in overflow-y-auto rounded-xl border border-edge-strong bg-elevated p-1 shadow-xl shadow-black/20"
           >
             {filtered.map((option, index) => {
               const isSelected = option.value === value;
@@ -232,7 +237,7 @@ export function Combobox({
                   onPointerDown={(event) => event.preventDefault()}
                   onClick={() => pick(index)}
                   className={cn(
-                    'flex cursor-pointer items-center gap-3 px-3 py-2 text-sm',
+                    'flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors duration-75',
                     index === activeIndex && 'bg-panel',
                     isSelected ? 'text-text-primary' : 'text-text-secondary',
                   )}
@@ -254,7 +259,7 @@ export function Combobox({
                   )}
                   <CheckIcon
                     className={cn(
-                      'h-4 w-4 shrink-0 text-indigo-500',
+                      'h-4 w-4 shrink-0 text-brand-text',
                       isSelected ? 'visible' : 'invisible',
                     )}
                   />
@@ -272,7 +277,7 @@ export function Combobox({
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => !creating && pick(filtered.length)}
                 className={cn(
-                  'cursor-pointer px-3 py-2 text-sm text-indigo-500',
+                  'cursor-pointer rounded-lg px-2.5 py-2 text-sm text-brand-text',
                   filtered.length > 0 && 'border-t border-edge',
                   activeIndex === filtered.length && 'bg-panel',
                   creating && 'cursor-wait opacity-60',

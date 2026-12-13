@@ -18,10 +18,13 @@ import { Button } from '@components/ui/Button';
 import { Combobox } from '@components/ui/Combobox';
 import { FieldError } from '@components/ui/FieldError';
 import { FieldLabel } from '@components/ui/FieldLabel';
-import { BoxIcon, ImageIcon, SearchIcon } from '@components/ui/icons';
+import { INPUT_CLASSES, TEXTAREA_CLASSES } from '@components/ui/FormFields';
+import { BoxIcon, ImageIcon } from '@components/ui/icons';
 import { Modal } from '@components/ui/Modal';
 import { Pagination } from '@components/ui/Pagination';
+import { SearchInput } from '@components/ui/SearchInput';
 import { Select, type SelectOption } from '@components/ui/Select';
+import { Skeleton, TableSkeleton } from '@components/ui/Skeleton';
 import { StatusPill } from '@components/ui/StatusPill';
 import { toFieldErrors } from '@lib/apiErrors';
 import { formatCurrency, formatDate } from '@lib/format';
@@ -69,7 +72,7 @@ function ProductsSection({ shopUid }: { shopUid: string }) {
   const q = debouncedSearch.length >= MIN_SEARCH_LENGTH ? debouncedSearch : '';
 
   const categories = useCategories(shopUid);
-  const { data, isLoading, isError } = useProducts(shopUid, {
+  const { data, isLoading, isFetching, isError } = useProducts(shopUid, {
     q,
     categoryUid: categoryFilter === 'all' ? undefined : categoryFilter,
     status: statusFilter,
@@ -89,19 +92,15 @@ function ProductsSection({ shopUid }: { shopUid: string }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 rounded-lg border border-edge-strong bg-inset px-3 py-2 focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-brand-ring">
-            <SearchIcon className="h-4 w-4 shrink-0 text-text-faint" />
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(event) => {
-                setSearchInput(event.target.value);
-                setPage(1);
-              }}
-              placeholder="Search by name or SKU"
-              className="w-full bg-transparent text-lg text-text-primary outline-none placeholder:text-text-faint"
-            />
-          </div>
+          <SearchInput
+            value={searchInput}
+            onChange={(value) => {
+              setSearchInput(value);
+              setPage(1);
+            }}
+            loading={isFetching && searchInput.trim() !== ''}
+            placeholder="Search by name or SKU"
+          />
         </div>
 
         <div className="w-44 shrink-0">
@@ -138,7 +137,7 @@ function ProductsSection({ shopUid }: { shopUid: string }) {
       {isError ? (
         <p className="text-sm text-rose-400">Unable to load products.</p>
       ) : isLoading && !data ? (
-        <p className="text-sm text-text-muted">Loading products…</p>
+        <TableSkeleton />
       ) : (
         <>
           <ProductsTable
@@ -276,7 +275,10 @@ function ProductsTable({
                         Edit
                       </Button>
                       <Button
-                        variant={product.is_active ? 'danger' : 'secondary'}
+                        variant="secondary"
+                        className={
+                          product.is_active ? 'text-rose-500 hover:text-rose-500' : undefined
+                        }
                         size="sm"
                         onClick={() => onToggleActive(product)}
                       >
@@ -308,7 +310,14 @@ function ProductBatches({ shopUid, product }: { shopUid: string; product: Produc
     limit: 50,
   });
 
-  if (isLoading) return <p className="text-xs text-text-muted">Loading batches…</p>;
+  if (isLoading) {
+    return (
+      <div className="flex flex-col gap-2.5 py-1">
+        <Skeleton className="h-3 w-full max-w-lg" />
+        <Skeleton className="h-3 w-full max-w-md" />
+      </div>
+    );
+  }
   if (isError || !data) return <p className="text-xs text-text-muted">Could not load batches.</p>;
   if (data.batches.length === 0) return <p className="text-xs text-text-muted">No batches yet.</p>;
 
@@ -451,7 +460,7 @@ function ProductForm({
             value={name}
             onChange={(event) => setName(event.target.value)}
             required
-            className="rounded-lg border border-edge-strong bg-inset px-3.5 py-3 text-base text-text-primary outline-none focus:border-indigo-500 focus:ring-4 focus:ring-brand-ring"
+            className={INPUT_CLASSES}
           />
           <FieldError message={fieldErrors.name} />
         </label>
@@ -464,7 +473,7 @@ function ProductForm({
             type="text"
             value={sku}
             onChange={(event) => setSku(event.target.value)}
-            className="rounded-lg border border-edge-strong bg-inset px-3.5 py-3 text-base text-text-primary outline-none focus:border-indigo-500 focus:ring-4 focus:ring-brand-ring"
+            className={INPUT_CLASSES}
           />
           <FieldError message={fieldErrors.sku} />
         </label>
@@ -484,7 +493,7 @@ function ProductForm({
             onChange={(event) => setUnit(event.target.value)}
             placeholder="pcs, kg, bottle…"
             required
-            className="rounded-lg border border-edge-strong bg-inset px-3.5 py-3 text-base text-text-primary outline-none focus:border-indigo-500 focus:ring-4 focus:ring-brand-ring"
+            className={INPUT_CLASSES}
           />
           <FieldError message={fieldErrors.unit} />
         </label>
@@ -499,7 +508,7 @@ function ProductForm({
             step="0.01"
             value={minPrice}
             onChange={(event) => setMinPrice(event.target.value)}
-            className="rounded-lg border border-edge-strong bg-inset px-3.5 py-3 text-base text-text-primary outline-none focus:border-indigo-500 focus:ring-4 focus:ring-brand-ring"
+            className={INPUT_CLASSES}
           />
           <FieldError message={fieldErrors.min_price} />
         </label>
@@ -524,7 +533,7 @@ function ProductForm({
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={3}
-          className="rounded-lg border border-edge-strong bg-inset px-3.5 py-3 text-base text-text-primary outline-none focus:border-indigo-500 focus:ring-4 focus:ring-brand-ring"
+          className={TEXTAREA_CLASSES}
         />
         <FieldError message={fieldErrors.description} />
       </label>
@@ -545,7 +554,7 @@ function ProductForm({
             ref={fileInputRef}
             type="file"
             accept="image/*"
-            className="text-sm text-text-muted"
+            className="text-sm text-text-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-edge-strong file:bg-elevated file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-text-secondary file:transition-colors hover:file:text-text-primary"
           />
         </div>
       </label>

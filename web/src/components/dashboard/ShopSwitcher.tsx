@@ -133,7 +133,7 @@ export function ShopSwitcher({
           role="listbox"
           aria-label="Your shops"
           className={cn(
-            'absolute z-40 mt-1.5 w-64 overflow-hidden rounded-xl border border-edge-strong bg-elevated p-1 shadow-2xl',
+            'absolute z-40 mt-1.5 w-64 origin-top animate-pop-in overflow-hidden rounded-xl border border-edge-strong bg-elevated p-1 shadow-xl shadow-black/20',
             collapsed ? 'top-0 left-full ml-2' : 'right-3 left-3 w-auto',
           )}
         >

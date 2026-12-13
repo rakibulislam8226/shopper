@@ -6,6 +6,7 @@ import { PageHeader } from '@components/dashboard/PageHeader';
 import { ButtonLink } from '@components/ui/Button';
 import { BoxIcon, CoinsIcon, type IconProps, RevenueIcon, TrendUpIcon } from '@components/ui/icons';
 import { Select, type SelectOption } from '@components/ui/Select';
+import { PageSkeleton } from '@components/ui/Skeleton';
 import { formatCurrency, formatDateTime } from '@lib/format';
 import { useAuthStore } from '@stores/auth';
 import { type ComponentType, type ReactNode, useState } from 'react';
@@ -57,7 +58,7 @@ function OverviewSection({ shopUid, days }: { shopUid: string; days: number }) {
   const { data, isLoading, isError } = useOverview(shopUid, days, LOW_STOCK_THRESHOLD);
 
   if (isError) return <p className="text-sm text-rose-400">Unable to load the overview.</p>;
-  if (isLoading && !data) return <p className="text-sm text-text-muted">Loading overview…</p>;
+  if (isLoading && !data) return <PageSkeleton />;
   if (!data) return null;
 
   const isSalesman = data.viewer_role === 'salesman';

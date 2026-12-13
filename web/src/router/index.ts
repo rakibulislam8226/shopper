@@ -17,6 +17,7 @@ export const ROUTES = {
     root: '/dashboard',
     products: '/dashboard/products',
     inventory: '/dashboard/inventory',
+    inventoryBatch: '/dashboard/inventory/batches/:batchUid',
     sales: '/dashboard/sales',
     expenses: '/dashboard/expenses',
     employees: '/dashboard/employees',

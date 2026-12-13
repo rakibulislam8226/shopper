@@ -52,7 +52,12 @@ const paths = {
   ),
 };
 
-export const NAV_SECTIONS: { heading: string; items: NavItem[] }[] = [
+export interface NavSection {
+  heading: string;
+  items: NavItem[];
+}
+
+export const NAV_SECTIONS: NavSection[] = [
   {
     heading: 'Overview',
     items: [{ label: 'Dashboard', path: '/dashboard', icon: paths.grid }],

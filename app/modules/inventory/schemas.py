@@ -66,6 +66,11 @@ class BatchesListResponse(BaseModel):
     viewer_role: MembershipRole
 
 
+class BatchDetailResponse(BaseModel):
+    batch: InventoryBatchPublic
+    viewer_role: MembershipRole
+
+
 class MovementsListResponse(BaseModel):
     movements: list[InventoryMovementPublic]
     viewer_role: MembershipRole

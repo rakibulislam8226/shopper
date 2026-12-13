@@ -27,8 +27,8 @@ export interface SelectProps<Value extends string> {
 }
 
 const TRIGGER_SIZE_CLASSES: Record<'sm' | 'md', string> = {
-  sm: 'gap-2 px-3 py-2 text-sm',
-  md: 'gap-2.5 px-3.5 py-3 text-base',
+  sm: 'h-10 gap-2 px-3 text-sm',
+  md: 'h-11 gap-2.5 px-3.5 text-[0.9375rem]',
 };
 
 /**
@@ -88,15 +88,15 @@ export function Select<Value extends string>({
           aria-expanded={open}
           className={cn(
             'flex w-full cursor-pointer items-center rounded-lg border bg-inset text-left',
-            'text-text-primary outline-none transition-all duration-150',
+            'text-text-primary shadow-xs outline-none transition-[border-color,box-shadow] duration-150',
             TRIGGER_SIZE_CLASSES[size],
             disabled
               ? 'cursor-not-allowed border-edge-strong text-text-faint opacity-70'
               : error
                 ? 'border-rose-500/60'
                 : open
-                  ? 'border-indigo-500 ring-4 ring-brand-ring'
-                  : 'border-edge-strong hover:border-edge-strong/80',
+                  ? 'border-brand ring-4 ring-brand-ring'
+                  : 'border-edge-strong hover:border-text-faint/40',
             className,
           )}
         >
@@ -113,7 +113,7 @@ export function Select<Value extends string>({
         {open && (
           <ul
             role="listbox"
-            className="absolute z-20 mt-2 w-full overflow-hidden rounded-xl border border-edge-strong bg-elevated py-1.5 shadow-2xl"
+            className="absolute z-30 mt-1.5 max-h-80 w-full origin-top animate-pop-in overflow-y-auto rounded-xl border border-edge-strong bg-elevated p-1 shadow-xl shadow-black/20"
           >
             {options.map((option) => {
               const isSelected = option.value === value;
@@ -128,10 +128,10 @@ export function Select<Value extends string>({
                       setOpen(false);
                     }}
                     className={cn(
-                      'flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left text-base transition-colors',
+                      'flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors duration-75 outline-none focus-visible:bg-panel',
                       isSelected
-                        ? 'bg-brand-soft text-indigo-400'
-                        : 'text-text-secondary hover:bg-panel',
+                        ? 'bg-brand-soft text-brand-text'
+                        : 'text-text-secondary hover:bg-panel hover:text-text-primary',
                     )}
                   >
                     <span className="min-w-0 flex-1">

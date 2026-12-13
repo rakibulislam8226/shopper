@@ -197,6 +197,14 @@ export function ChevronDownIcon(props: IconProps) {
   );
 }
 
+export function ChevronRightIcon(props: IconProps) {
+  return (
+    <svg {...strokeIconProps(props)}>
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  );
+}
+
 /** Filled 4-point sparkle — decorative accents on auth panels. */
 export function SparkleIcon(props: IconProps) {
   return (

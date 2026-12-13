@@ -1,8 +1,10 @@
 import { type AdminUser, useAdminUsers } from '@api/admin';
 import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
-import { SearchIcon, ShieldIcon, UserIcon } from '@components/ui/icons';
+import { ShieldIcon, UserIcon } from '@components/ui/icons';
 import { Pagination } from '@components/ui/Pagination';
+import { SearchInput } from '@components/ui/SearchInput';
+import { TableSkeleton } from '@components/ui/Skeleton';
 import { StatusPill } from '@components/ui/StatusPill';
 import { formatDateTime } from '@lib/format';
 import { useDebouncedValue } from '@lib/useDebouncedValue';
@@ -20,30 +22,27 @@ export function AdminUsersPage() {
   const debouncedSearch = useDebouncedValue(searchInput.trim());
   const q = debouncedSearch.length >= MIN_SEARCH_LENGTH ? debouncedSearch : '';
 
-  const { data, isLoading, isError } = useAdminUsers({ q, page, limit: PAGE_SIZE });
+  const { data, isLoading, isFetching, isError } = useAdminUsers({ q, page, limit: PAGE_SIZE });
 
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader title="Users" description="Every account on the platform." />
 
-      <div className="mb-4 flex items-center gap-2 rounded-lg border border-edge-strong bg-inset px-3 py-2 focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-brand-ring">
-        <SearchIcon className="h-4 w-4 shrink-0 text-text-faint" />
-        <input
-          type="search"
-          value={searchInput}
-          onChange={(event) => {
-            setSearchInput(event.target.value);
-            setPage(1);
-          }}
-          placeholder="Search by name or phone"
-          className="w-full bg-transparent text-lg text-text-primary outline-none placeholder:text-text-faint"
-        />
-      </div>
+      <SearchInput
+        className="mb-4"
+        value={searchInput}
+        onChange={(value) => {
+          setSearchInput(value);
+          setPage(1);
+        }}
+        loading={isFetching && searchInput.trim() !== ''}
+        placeholder="Search by name or phone"
+      />
 
       {isError ? (
         <p className="text-sm text-rose-400">Unable to load users.</p>
       ) : isLoading && !data ? (
-        <p className="text-sm text-text-muted">Loading users…</p>
+        <TableSkeleton />
       ) : (
         <>
           <UsersTable
@@ -57,13 +56,7 @@ export function AdminUsersPage() {
   );
 }
 
-function UsersTable({
-  users,
-  onOpen,
-}: {
-  users: AdminUser[];
-  onOpen: (userUid: string) => void;
-}) {
+function UsersTable({ users, onOpen }: { users: AdminUser[]; onOpen: (userUid: string) => void }) {
   if (users.length === 0) {
     return <EmptySection title="No users found" description="Try a different search." />;
   }

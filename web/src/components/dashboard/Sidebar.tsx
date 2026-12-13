@@ -9,6 +9,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import { NAV_SECTIONS, type NavItem } from './navigation';
 import { ShopSwitcher } from './ShopSwitcher';
+import { useVisibleNav } from './useVisibleNav';
 
 /** Wrapper giving every nav glyph the same size and stroke. */
 function NavIcon({ children }: { children: ReactNode }) {
@@ -66,21 +67,8 @@ export function Sidebar({
   const navigate = useNavigate();
   const location = useLocation();
   const name = useAuthStore((state) => state.name);
-  const activeShopUid = useAuthStore((state) => state.activeShopUid);
-  const myShops = useMyShops().data?.shops ?? [];
-  const hasManyShops = myShops.length > 1;
-  // Unknown role (still loading) counts as not-owner, so owner-only rows
-  // appear once confirmed rather than flash and vanish.
-  const isOwner = myShops.find((shop) => shop.uid === activeShopUid)?.role === 'owner';
-  const visible = (item: NavItem) =>
-    (!item.requiresMultipleShops || hasManyShops) && (!item.ownerOnly || isOwner);
-  const sections = NAV_SECTIONS.map((section) => ({
-    ...section,
-    items: section.items
-      .filter(visible)
-      .map((item) => (item.children ? { ...item, children: item.children.filter(visible) } : item))
-      .filter((item) => !item.children || item.children.length > 0),
-  })).filter((section) => section.items.length > 0);
+  const sections = useVisibleNav();
+  const hasManyShops = (useMyShops().data?.shops.length ?? 0) > 1;
 
   const [openLabels, setOpenLabels] = useState<Set<string>>(
     () =>
@@ -112,8 +100,8 @@ export function Sidebar({
       'flex items-center rounded-lg text-nav transition-colors duration-150',
       collapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2',
       isActive
-        ? 'bg-brand-soft font-semibold text-brand-text ring-1 ring-brand-ring'
-        : 'text-text-muted hover:bg-panel hover:text-text-secondary',
+        ? 'bg-brand-soft font-medium text-brand-text'
+        : 'text-text-muted hover:bg-panel hover:text-text-primary',
     );
 
   return (
@@ -222,11 +210,13 @@ function AccountMenu({
           role="menu"
           aria-label="Account"
           className={cn(
-            'absolute z-50 w-56 overflow-hidden rounded-xl border border-edge-strong bg-elevated py-1 shadow-xl',
-            collapsed ? 'bottom-2 left-full ml-2' : 'inset-x-3 bottom-full mb-2 w-auto',
+            'absolute z-50 w-56 overflow-hidden rounded-xl border border-edge-strong bg-elevated p-1 shadow-xl shadow-black/20',
+            collapsed
+              ? 'bottom-2 left-full ml-2 origin-bottom-left animate-pop-in'
+              : 'inset-x-3 bottom-full mb-2 w-auto origin-bottom animate-pop-up',
           )}
         >
-          <div className="border-b border-edge px-3 py-2.5">
+          <div className="mb-1 border-b border-edge px-2.5 pt-1.5 pb-2.5">
             <p className="truncate text-sm font-medium text-text-primary">{name}</p>
           </div>
           <button
@@ -236,7 +226,7 @@ function AccountMenu({
               setOpen(false);
               onSignOut();
             }}
-            className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm text-text-secondary transition-colors hover:bg-panel hover:text-rose-400 focus-visible:bg-panel focus-visible:outline-none"
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-text-secondary transition-colors hover:bg-panel hover:text-rose-400 focus-visible:bg-panel focus-visible:outline-none"
           >
             <svg
               viewBox="0 0 24 24"

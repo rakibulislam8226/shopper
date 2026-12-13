@@ -49,7 +49,7 @@ export function UserMenu() {
 
           <div
             role="menu"
-            className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl border border-edge-strong bg-elevated shadow-xl"
+            className="absolute right-0 z-50 mt-2 w-60 origin-top-right animate-pop-in overflow-hidden rounded-xl border border-edge-strong bg-elevated shadow-xl"
           >
             <div className="border-b border-edge px-4 py-3">
               <p className="truncate text-sm font-semibold text-text-primary">{name}</p>

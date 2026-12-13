@@ -2,20 +2,24 @@ import { cn } from '@lib/cn';
 import { type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
 
+import { Spinner } from './Spinner';
+
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'plain';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 
 const BASE_CLASSES =
   'inline-flex cursor-pointer select-none items-center justify-center gap-2 rounded-lg font-semibold ' +
-  'transition-all duration-200 outline-none ' +
+  'transition-[background-color,border-color,color,box-shadow,transform] duration-150 outline-none ' +
   'focus-visible:ring-2 focus-visible:ring-indigo-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-surface ' +
   'active:scale-[0.98] ' +
   'disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 ' +
   'aria-disabled:cursor-not-allowed aria-disabled:opacity-60';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-brand text-white shadow-sm hover:bg-brand-hover',
-  secondary: 'border border-edge-strong bg-elevated/80 text-text-secondary hover:bg-elevated',
+  primary:
+    'bg-brand text-white shadow-sm shadow-brand/25 inset-ring inset-ring-white/10 hover:bg-brand-hover',
+  secondary:
+    'border border-edge-strong bg-elevated text-text-secondary shadow-xs hover:border-text-faint/40 hover:text-text-primary',
   ghost: 'text-text-secondary hover:bg-panel hover:text-text-primary',
   danger: 'bg-rose-600 text-white shadow-sm hover:bg-rose-500',
   plain: '',
@@ -24,7 +28,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 const SIZE_CLASSES: Record<ButtonSize, string> = {
   sm: 'px-3 py-1.5 text-xs',
   md: 'px-3.5 py-1.5 text-sm',
-  lg: 'px-4 py-2.5 text-sm',
+  lg: 'h-10 px-4 text-sm',
   icon: 'h-9 w-9 p-0 text-xs',
 };
 
@@ -46,16 +50,6 @@ function buttonClasses({
     SIZE_CLASSES[size],
     fullWidth && 'w-full',
     className,
-  );
-}
-
-/** Spinner shown in place of nothing while a button's action is in flight. */
-function Spinner() {
-  return (
-    <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z" />
-    </svg>
   );
 }
 

@@ -10,6 +10,7 @@ import { CloseIcon } from '@components/ui/icons';
 import { Modal } from '@components/ui/Modal';
 import { Pagination } from '@components/ui/Pagination';
 import { Select, type SelectOption } from '@components/ui/Select';
+import { TableSkeleton } from '@components/ui/Skeleton';
 import { StatusPill } from '@components/ui/StatusPill';
 import { toFieldErrors } from '@lib/apiErrors';
 import { formatCurrency, formatDate, formatDateTime } from '@lib/format';
@@ -138,7 +139,7 @@ function SalesSection({ shopUid }: { shopUid: string }) {
       {isError ? (
         <p className="text-sm text-rose-400">Unable to load sales.</p>
       ) : isLoading && !data ? (
-        <p className="text-sm text-text-muted">Loading sales…</p>
+        <TableSkeleton />
       ) : !data || data.sales.length === 0 ? (
         <EmptySection
           title="No sales found"

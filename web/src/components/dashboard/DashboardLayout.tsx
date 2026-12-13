@@ -1,11 +1,14 @@
 import { Button } from '@components/ui/Button';
+import { SearchIcon } from '@components/ui/icons';
 import { useAuthStore } from '@stores/auth';
 import { useUiStore } from '@stores/ui';
 import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 
+import { CommandPalette } from './CommandPalette';
 import { OrganizationGate } from './OrganizationGate';
 import { Sidebar } from './Sidebar';
+import { TopProgress } from './TopProgress';
 
 /** Widths the sidebar and the content offset must agree on. */
 const SIDEBAR_WIDTH = 'lg:w-64';
@@ -24,12 +27,16 @@ export function DashboardLayout() {
   // Closed by `onNavigate` on every link inside it, so a route change never
   // leaves the drawer hanging open.
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const { pathname } = useLocation();
   const collapsed = useUiStore((state) => state.sidebarCollapsed);
   const activeShopUid = useAuthStore((state) => state.activeShopUid);
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
 
   return (
     <div className="min-h-screen bg-surface text-text-primary">
+      <TopProgress />
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       {/* Desktop sidebar: full panel, or an icon rail when collapsed. */}
       <aside
         className={`fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-200 ease-out lg:block ${
@@ -96,6 +103,18 @@ export function DashboardLayout() {
             </svg>
           </Button>
 
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="flex h-9 w-full max-w-sm items-center gap-2.5 rounded-lg border border-edge-strong bg-inset px-3 text-sm text-text-faint shadow-xs transition-colors hover:border-text-faint/40 hover:text-text-muted"
+          >
+            <SearchIcon className="h-4 w-4 shrink-0" />
+            <span className="flex-1 text-left">Search or jump to…</span>
+            <kbd className="hidden rounded border border-edge-strong px-1.5 py-0.5 font-sans text-[0.6875rem] sm:inline-block">
+              Ctrl K
+            </kbd>
+          </button>
+
           <div className="flex-1" />
 
           <span className="hidden items-center gap-2 rounded-full border border-edge-strong bg-panel px-3 py-1 text-xs text-text-muted sm:inline-flex">
@@ -108,7 +127,9 @@ export function DashboardLayout() {
           <OrganizationGate>
             {/* Keyed by shop: a switch remounts the page, so no filter, page
                 number or open dialog from the previous shop carries over. */}
-            <Outlet key={activeShopUid ?? 'none'} />
+            <div key={pathname} className="animate-fade-in">
+              <Outlet key={activeShopUid ?? 'none'} />
+            </div>
           </OrganizationGate>
         </main>
       </div>
