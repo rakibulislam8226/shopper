@@ -1,11 +1,10 @@
 import { useMyShops } from '@api/auth';
 import { BrandLogo } from '@components/layout/BrandLogo';
-import { Button } from '@components/ui/Button';
 import { ChevronDownIcon } from '@components/ui/icons';
 import { cn } from '@lib/cn';
 import { signOut } from '@lib/session';
 import { useAuthStore } from '@stores/auth';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import { NAV_SECTIONS, type NavItem } from './navigation';
@@ -173,48 +172,120 @@ export function Sidebar({
         ))}
       </nav>
 
-      <div
-        className={`flex shrink-0 border-t border-edge ${
-          collapsed ? 'flex-col items-center gap-2 p-3' : 'items-center gap-3 p-4'
-        }`}
-      >
-        <span
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 to-purple-600 text-xs font-bold text-white"
-          title={collapsed ? (name ?? undefined) : undefined}
-        >
-          {initials(name ?? '')}
-        </span>
+      <AccountMenu name={name ?? ''} collapsed={collapsed} onSignOut={handleSignOut} />
+    </div>
+  );
+}
 
-        {collapsed ? null : (
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-nav text-text-secondary">{name}</p>
+/**
+ * The signed-in user's row at the foot of the sidebar. Clicking it opens a
+ * menu above it (beside it on the collapsed rail) with account actions.
+ */
+function AccountMenu({
+  name,
+  collapsed,
+  onSignOut,
+}: {
+  name: string;
+  collapsed: boolean;
+  onSignOut: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div
+      ref={rootRef}
+      className={cn('relative shrink-0 border-t border-edge', collapsed ? 'p-2' : 'p-3')}
+    >
+      {open && (
+        <div
+          role="menu"
+          aria-label="Account"
+          className={cn(
+            'absolute z-50 w-56 overflow-hidden rounded-xl border border-edge-strong bg-elevated py-1 shadow-xl',
+            collapsed ? 'bottom-2 left-full ml-2' : 'inset-x-3 bottom-full mb-2 w-auto',
+          )}
+        >
+          <div className="border-b border-edge px-3 py-2.5">
+            <p className="truncate text-sm font-medium text-text-primary">{name}</p>
           </div>
-        )}
-
-        {/* Icon-only, so it carries an accessible name and a hover tooltip —
-            a bare glyph tells a screen reader (and a new user) nothing. */}
-        <Button
-          variant="plain"
-          size="icon"
-          onClick={handleSignOut}
-          aria-label="Sign out"
-          title="Sign out"
-          className="shrink-0 rounded-lg text-text-muted hover:bg-panel hover:text-rose-400"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-4.5 w-4.5"
-            aria-hidden="true"
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onSignOut();
+            }}
+            className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm text-text-secondary transition-colors hover:bg-panel hover:text-rose-400 focus-visible:bg-panel focus-visible:outline-none"
           >
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
-          </svg>
-        </Button>
-      </div>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4 shrink-0"
+              aria-hidden="true"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+            </svg>
+            Log out
+          </button>
+        </div>
+      )}
+
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={collapsed ? `Account: ${name}` : undefined}
+        title={collapsed ? name : undefined}
+        className={cn(
+          'flex w-full items-center rounded-lg transition-colors hover:bg-panel focus-visible:ring-2 focus-visible:ring-brand-ring focus-visible:outline-none',
+          collapsed ? 'justify-center p-1.5' : 'gap-3 px-2 py-2',
+          open && 'bg-panel',
+        )}
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 to-purple-600 text-xs font-bold text-white">
+          {initials(name)}
+        </span>
+        {!collapsed && (
+          <>
+            <span className="min-w-0 flex-1 truncate text-left text-nav text-text-secondary">
+              {name}
+            </span>
+            <ChevronDownIcon
+              className={cn(
+                'h-4 w-4 shrink-0 text-text-faint transition-transform duration-150',
+                !open && 'rotate-180',
+              )}
+            />
+          </>
+        )}
+      </button>
     </div>
   );
 }
