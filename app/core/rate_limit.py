@@ -29,11 +29,15 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
+from redis.exceptions import RedisError
 from starlette.requests import Request
 
 from app.config import settings
 from app.core.exceptions import AppError
+from app.core.logging import get_logger
 from app.redis.client import redis_client
+
+logger = get_logger(__name__)
 
 F = TypeVar("F", bound=Callable[..., Awaitable[Any]])
 
@@ -98,9 +102,14 @@ async def enforce_rate_limit(request: Request) -> None:
     identifier = _client_identifier(request)
     key = f"ratelimit:{route_path}:{identifier}"
 
-    count = await redis_client.eval(_INCR_WITH_TTL, 1, key, config.seconds * 1000)
+    try:
+        count = await redis_client.eval(_INCR_WITH_TTL, 1, key, config.seconds * 1000)
+        ttl_ms = await redis_client.pttl(key) if count > config.times else 0
+    except RedisError as exc:
+        # Fail open: a Redis outage must not take the whole API down with it.
+        logger.warning("rate_limit_skipped", path=route_path, error=str(exc))
+        return
     if count > config.times:
-        ttl_ms = await redis_client.pttl(key)
         retry_after = max(1, math.ceil(ttl_ms / 1000)) if ttl_ms > 0 else config.seconds
         raise AppError(
             detail="Too many requests. Try again in {seconds}s.",

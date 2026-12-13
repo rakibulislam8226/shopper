@@ -80,9 +80,7 @@ _NUMERIC_LIMIT = Decimal("10000000000")
 _CENT = Decimal("0.01")
 
 
-def allocate_fifo(
-    open_batches: Sequence[tuple[int, int]], quantity: int
-) -> list[tuple[int, int]]:
+def allocate_fifo(open_batches: Sequence[tuple[int, int]], quantity: int) -> list[tuple[int, int]]:
     """Split ``quantity`` across ``(batch_id, remaining)`` pairs, oldest first.
 
     ``open_batches`` must already be in FIFO order. Returns ``(batch_id, take)``

@@ -24,7 +24,7 @@ from starlette.types import Scope
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.config import settings
-from app.core.exceptions import register_exception_handlers
+from app.core.exceptions import register_exception_handlers, unhandled_exception_handler
 from app.core.i18n import parse_accept_language, set_language
 from app.core.idempotency import REPLAYED_HEADER as IDEMPOTENCY_REPLAYED_HEADER
 from app.core.idempotency import idempotency_middleware
@@ -127,7 +127,12 @@ async def request_context_middleware(
     set_language(parse_accept_language(request.headers.get("accept-language")))
 
     started = time.perf_counter()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        # Handled here, not by Starlette's outermost error middleware, so the
+        # 500 is logged with this request id and still returns it as a header.
+        response = await unhandled_exception_handler(request, exc)
     duration_ms = round((time.perf_counter() - started) * 1000, 2)
 
     logger.info(

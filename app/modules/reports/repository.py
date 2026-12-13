@@ -72,9 +72,7 @@ def _unit_cost() -> Any:
         InventoryBatch.unit_cost * InventoryBatch.quantity
         + InventoryBatch.carry_cost
         + InventoryBatch.other_cost,
-    ) / func.nullif(
-        InventoryBatch.quantity, 0
-    )
+    ) / func.nullif(InventoryBatch.quantity, 0)
 
 
 async def period_totals(

@@ -27,7 +27,9 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
+from redis.exceptions import RedisError
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.i18n import translate, translate_validation
@@ -38,6 +40,8 @@ logger = get_logger(__name__)
 
 # loc segments that describe *where* a value came from, not the field name
 # itself — stripped before joining the rest into a dotted field path.
+_BUSY_RETRY_AFTER = "2"
+
 _NON_FIELD_LOC_PARTS = {"body", "query", "path", "header", "cookie"}
 
 
@@ -164,13 +168,11 @@ async def db_error_handler(request: Request, exc: DBAPIError) -> JSONResponse:
             message="This conflicts with an existing record. Refresh and try again.",
             status_code=status.HTTP_409_CONFLICT,
         )
-    if code in ("55P03", "57014"):
-        # Lock wait or statement timeout: the database is busy, not broken.
+    if code in ("55P03", "57014") or code.startswith(("08", "53", "57P")):
+        # Lock wait or statement timeout (busy), a lost connection, too many
+        # connections or a restarting server: transient, not broken.
         logger.warning("db_busy", path=request.url.path, sqlstate=code)
-        return error_response(
-            message="The server is busy. Please try again in a moment.",
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        )
+        return busy_response()
     if code.startswith("22"):
         logger.warning("db_invalid_value", path=request.url.path, sqlstate=code)
         return error_response(
@@ -184,6 +186,28 @@ async def db_error_handler(request: Request, exc: DBAPIError) -> JSONResponse:
             status_code=status.HTTP_409_CONFLICT,
         )
     return await unhandled_exception_handler(request, exc)
+
+
+def busy_response() -> JSONResponse:
+    """503 with a short Retry-After: the client may simply try again."""
+    return error_response(
+        message="The server is busy. Please try again in a moment.",
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        headers={"Retry-After": _BUSY_RETRY_AFTER},
+    )
+
+
+async def pool_timeout_handler(request: Request, exc: PoolTimeoutError) -> JSONResponse:
+    """Every pooled DB connection stayed busy past the pool timeout."""
+    logger.warning("db_pool_exhausted", path=request.url.path)
+    return busy_response()
+
+
+async def redis_error_handler(request: Request, exc: RedisError) -> JSONResponse:
+    """Redis is down or timing out. Only Redis-hard paths (sign-in tokens,
+    OTP) get here; rate limiting and idempotency already fail open."""
+    logger.error("redis_unavailable", path=request.url.path, error=str(exc))
+    return busy_response()
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -205,4 +229,6 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, validation_exception_handler)  # type: ignore[arg-type]
     app.add_exception_handler(ValidationError, pydantic_validation_exception_handler)  # type: ignore[arg-type]
     app.add_exception_handler(DBAPIError, db_error_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(PoolTimeoutError, pool_timeout_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(RedisError, redis_error_handler)  # type: ignore[arg-type]
     app.add_exception_handler(Exception, unhandled_exception_handler)

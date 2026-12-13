@@ -15,7 +15,7 @@ One app for a **general store, pharmacy, clothing shop and shoe shop**. The data
 - [x] F1. Bangla / English
 - [x] F2. No double submits (idempotency)
 - [x] F3. Tenant isolation guard
-- [ ] F4. Error handling, end to end
+- [x] F4. Error handling, end to end
 - [ ] F5. Redis cache for hot reads
 - [ ] F6. Database load protection
 
@@ -93,12 +93,13 @@ What already exists, so it isn't redone:
 - [ ] Later (future work): Postgres row-level security as a second wall
 
 ### F4. Error handling, end to end — S
-- [ ] Map lock and statement timeouts (`55P03`, `57014`) and pool exhaustion to **503 "Busy, please try again"** instead of 500
-- [ ] Redis down → the app keeps working: a cache miss falls back to the DB, and rate limiting fails open with a log line; auth refresh is the only Redis-hard dependency
-- [ ] Frontend: an error boundary per page (one broken widget doesn't blank the app), with a "Try again" button
-- [ ] Toast on every failed save with the translated message; form errors stay next to their fields
-- [ ] Offline banner when the network drops
-- [ ] Log every 5xx with its request ID; show that ID in the error toast so a user can report it
+- [x] **503 "The server is busy" + `Retry-After: 2`** for lock and statement timeouts (`55P03`, `57014`), pool exhaustion, lost connections (`08*`), too many connections (`53*`) and a restarting database (`57P*`), instead of 500
+- [x] Redis down → the app keeps working: rate limiting and idempotency fail open with a log line; Redis-hard paths (sign-in tokens, OTP) answer 503, not 500. (Cache fallback comes with F5.)
+- [x] Frontend: a page-level error boundary inside the dashboard and admin layouts (sidebar and header stay usable) with a "Try again" button; `RouteError` stays the last resort
+- [x] Every failed save toasts the translated message; field errors stay next to their fields (`toFieldErrors`)
+- [x] A non-JSON error (proxy page) or no response shows a translated "server problem" / "can't reach the server" message, never raw text
+- [x] Offline banner while the network is down, and a short "Back online" when it returns
+- [x] Every 5xx is logged with its request ID and returns it in `X-Request-ID` (unhandled errors included); the error toast shows the first 8 characters as "Error ID"
 
 ### F5. Redis cache for hot reads — M
 **Rule:** cache only what is read often and can be a few seconds stale. Stock and money writes **always** go to the DB with locks; never decide a sale from the cache.

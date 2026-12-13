@@ -2,7 +2,16 @@ import { type AxiosError, type AxiosInstance } from 'axios';
 import { toast } from 'sonner';
 
 import { type ApiResponse } from '../api/types';
+import i18n from '../i18n';
 import { type ApiErrorResponse } from '../lib/apiErrors';
+
+/** The backend's message, unless the body isn't our envelope (a proxy's HTML page, ...). */
+function serverMessage(data: unknown): string | null {
+  if (data && typeof data === 'object' && typeof (data as ApiResponse).message === 'string') {
+    return (data as ApiResponse).message;
+  }
+  return null;
+}
 
 /**
  * Per-request fallback text — only shown when the API response itself has no
@@ -44,24 +53,31 @@ export function attachToastPlugin(instance: AxiosInstance): void {
       return response;
     },
     (error: AxiosError<ApiResponse>) => {
+      const httpStatus = error.response?.status ?? 0;
+      const data = error.response?.data;
+      const message =
+        serverMessage(data) ??
+        (httpStatus === 0 ? i18n.t('common:errors.network') : i18n.t('common:errors.server'));
       const normalised: ApiErrorResponse = {
-        ...(error.response?.data ?? {
-          status: false,
-          message: error.message || 'Network error',
-          data: null,
-          error: null,
-          meta: null,
-        }),
+        ...(serverMessage(data) && data ? data : { data: null, error: null, meta: null }),
+        status: false,
+        message,
         // Client-side only — see `ApiErrorResponse`. 0 means no response at
         // all (the request never reached the server, or never came back).
-        httpStatus: error.response?.status ?? 0,
+        httpStatus,
       };
 
       const opt = error.config?.toast;
       if (opt) {
+        // A 5xx shows its request id, so a user can quote it and it can be
+        // found in the server logs.
+        const requestId = httpStatus >= 500 ? error.response?.headers['x-request-id'] : undefined;
         const fallback = typeof opt === 'object' ? opt.error : undefined;
-        const message = normalised.message ?? fallback;
-        if (message) toast.error(message);
+        toast.error(serverMessage(data) ?? fallback ?? message, {
+          description: requestId
+            ? i18n.t('common:errors.reference', { id: String(requestId).slice(0, 8) })
+            : undefined,
+        });
       }
       return Promise.reject(normalised);
     },

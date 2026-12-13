@@ -146,9 +146,7 @@ async def overview(
             for day in window.dates()
         ],
         top_products=[
-            TopProduct(
-                uid=p.uid, name=p.name, unit=p.unit, quantity=q, net_amount=_money(n)
-            )
+            TopProduct(uid=p.uid, name=p.name, unit=p.unit, quantity=q, net_amount=_money(n))
             for p, q, n in top
         ],
         low_stock_threshold=low_stock_threshold,

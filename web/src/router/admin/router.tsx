@@ -1,6 +1,7 @@
 import { AdminLayout } from '@components/admin/AdminLayout';
 import { RequireAuth } from '@components/auth/RequireAuth';
 import { RequireSuperuser } from '@components/auth/RequireSuperuser';
+import { PageError } from '@components/layout/PageError';
 import { ADMIN_LOGIN_PATH } from '@lib/session';
 import { AdminLoginPage } from '@pages/admin/AdminLoginPage';
 import { AdminOverviewPage } from '@pages/admin/AdminOverviewPage';
@@ -27,11 +28,17 @@ export function createAdminRoutes(routes: RoutePaths): RouteObject[] {
             {
               element: <AdminLayout />,
               children: [
-                { path: routes.admin.root, element: <AdminOverviewPage /> },
-                { path: routes.admin.shops, element: <AdminShopsPage /> },
-                { path: `${routes.admin.shops}/:shopUid`, element: <AdminShopDetailPage /> },
-                { path: routes.admin.users, element: <AdminUsersPage /> },
-                { path: `${routes.admin.users}/:userUid`, element: <AdminUserDetailPage /> },
+                {
+                  // Page-level: a crash renders inside the layout, not over it.
+                  errorElement: <PageError />,
+                  children: [
+                    { path: routes.admin.root, element: <AdminOverviewPage /> },
+                    { path: routes.admin.shops, element: <AdminShopsPage /> },
+                    { path: `${routes.admin.shops}/:shopUid`, element: <AdminShopDetailPage /> },
+                    { path: routes.admin.users, element: <AdminUsersPage /> },
+                    { path: `${routes.admin.users}/:userUid`, element: <AdminUserDetailPage /> },
+                  ],
+                },
               ],
             },
           ],
