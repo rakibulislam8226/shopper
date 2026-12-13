@@ -29,6 +29,7 @@ MONEY_COLUMNS: set[tuple[str, str]] = {
     ("inventory_batches", "carry_cost"),
     ("inventory_batches", "total_unit_cost"),
     ("inventory_batches", "min_price"),
+    ("inventory_batches", "sale_price"),
     ("sale_transactions", "unit_price"),
     ("sale_transactions", "total_amount"),
     ("sale_returns", "refund_amount"),

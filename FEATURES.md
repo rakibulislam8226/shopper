@@ -2,7 +2,7 @@
 
 ✅ = Done &nbsp;&nbsp; ⏳ = Pending (business-needed or recommended)
 
-_Last updated: 2026-12-10._
+_Last updated: 2026-12-13._
 
 ## Auth
 - ✅ Phone + password login, JWT access/refresh tokens
@@ -38,9 +38,12 @@ _Last updated: 2026-12-10._
 - ✅ Movement ledger: every change logged with type, signed quantity, balance after, note, who
 - ✅ Owner/manager can change stock; staff can view batches and movements, but not costs
 - ✅ Sales and sale returns move stock automatically
+- ✅ Optional sale price per batch (can't be below its minimum price)
+- ✅ Every batch gets a QR code (its permanent batch ID, never changes) — shown right after stock-in and on the batch page; print sticker labels (any number of copies) or download as PNG
 
 ## Sales
 - ✅ Checkout with a cart: several products in one all-or-nothing sale, optional customer name
+- ✅ Scan a batch QR code at checkout (USB/Bluetooth scanner or the device camera) to add the product at the batch's sale price; scanning again adds one more. No sale price, or the batch is sold out → the product is pre-filled in the normal form instead. Manual product selection still works as before
 - ✅ Stock taken from the oldest batches first (FIFO); a line spanning batches is stored per batch so cost stays exact
 - ✅ Minimum price enforced (batch floor, else product floor); can't oversell, even with simultaneous sales
 - ✅ Sales list: period (today / 7 / 30 days / all) and product filters, totals (count, gross, refunds, net)

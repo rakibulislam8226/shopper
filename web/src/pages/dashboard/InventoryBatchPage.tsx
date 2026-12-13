@@ -1,5 +1,6 @@
 import { useInventoryBatch } from '@api/inventory';
 import { EmptySection } from '@components/dashboard/EmptySection';
+import { BatchQrCard } from '@components/inventory/BatchQrCard';
 import { Button } from '@components/ui/Button';
 import { Modal } from '@components/ui/Modal';
 import { PageSkeleton } from '@components/ui/Skeleton';
@@ -151,30 +152,40 @@ export function InventoryBatchPage() {
           <Stat label="Cost per unit" value={formatCurrency(perUnit)} hint="Including all costs" />
         )}
         <Stat
-          label="Minimum price"
-          value={batch.min_price ? formatCurrency(batch.min_price) : '—'}
-          hint={`per ${unit}`}
+          label="Sale price"
+          value={batch.sale_price ? formatCurrency(batch.sale_price) : '—'}
+          hint={
+            batch.min_price
+              ? `per ${unit} · minimum ${formatCurrency(batch.min_price)}`
+              : `per ${unit} · no minimum`
+          }
         />
       </div>
 
-      {batch.total_cost !== null && goods !== null && (
-        <section className="mt-4 rounded-2xl border border-edge-strong bg-card p-5 lg:max-w-md">
-          <h2 className="mb-4 text-sm font-semibold text-text-primary">Cost breakdown</h2>
-          <dl className="flex flex-col gap-2.5 text-sm">
-            <CostRow
-              label={
-                batch.unit_cost
-                  ? `Goods (${batch.quantity} × ${formatCurrency(batch.unit_cost)})`
-                  : 'Goods'
-              }
-              value={formatCurrency(goods)}
-            />
-            <CostRow label="Carry cost" value={formatCurrency(batch.carry_cost ?? '0')} />
-            <CostRow label="Other costs" value={formatCurrency(batch.other_cost ?? '0')} />
-            <CostRow label="Total" value={formatCurrency(batch.total_cost)} strong />
-          </dl>
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
+        {batch.total_cost !== null && goods !== null && (
+          <section className="rounded-2xl border border-edge-strong bg-card p-5">
+            <h2 className="mb-4 text-sm font-semibold text-text-primary">Cost breakdown</h2>
+            <dl className="flex flex-col gap-2.5 text-sm">
+              <CostRow
+                label={
+                  batch.unit_cost
+                    ? `Goods (${batch.quantity} × ${formatCurrency(batch.unit_cost)})`
+                    : 'Goods'
+                }
+                value={formatCurrency(goods)}
+              />
+              <CostRow label="Carry cost" value={formatCurrency(batch.carry_cost ?? '0')} />
+              <CostRow label="Other costs" value={formatCurrency(batch.other_cost ?? '0')} />
+              <CostRow label="Total" value={formatCurrency(batch.total_cost)} strong />
+            </dl>
+          </section>
+        )}
+        <section className="rounded-2xl border border-edge-strong bg-card p-5">
+          <h2 className="mb-4 text-sm font-semibold text-text-primary">QR code</h2>
+          <BatchQrCard batch={batch} />
         </section>
-      )}
+      </div>
 
       <section className="mt-8">
         <h2 className="mb-3 text-base font-semibold text-text-primary">History</h2>

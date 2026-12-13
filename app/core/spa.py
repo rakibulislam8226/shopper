@@ -28,7 +28,7 @@ _DEV_SHELL_TEMPLATE = """<!doctype html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>shopper</title>
+    <title>Shopper</title>
     <!-- Must mirror web/index.html: this shell replaces it in development, so
          a font added there is invisible on :8000 unless it is added here too. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />

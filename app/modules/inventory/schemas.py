@@ -44,6 +44,7 @@ class InventoryBatchPublic(BaseModel):
     other_cost: Decimal | None
     total_cost: Decimal | None
     min_price: Decimal | None
+    sale_price: Decimal | None
     supplier_name: str | None
     purchased_at: date
     created_at: datetime
@@ -95,6 +96,7 @@ class StockInRequest(BaseModel):
     carry_cost: Decimal = Field(default=Decimal("0"), ge=0, le=_MAX_MONEY, decimal_places=2)
     other_cost: Decimal = Field(default=Decimal("0"), ge=0, le=_MAX_MONEY, decimal_places=2)
     min_price: Decimal | None = Field(default=None, ge=0, le=_MAX_MONEY, decimal_places=2)
+    sale_price: Decimal | None = Field(default=None, ge=0, le=_MAX_MONEY, decimal_places=2)
     purchased_at: date | None = None
     supplier_name: str | None = Field(default=None, max_length=255)
     note: str | None = Field(default=None, max_length=500)
@@ -112,6 +114,12 @@ class StockInRequest(BaseModel):
             raise ValueError("Pick a product or type a new product name")
         if (self.unit_cost is None) == (self.purchase_total is None):
             raise ValueError("Enter either the unit cost or the total price")
+        if (
+            self.sale_price is not None
+            and self.min_price is not None
+            and self.sale_price < self.min_price
+        ):
+            raise ValueError("Sale price can't be below the minimum price")
         return self
 
 

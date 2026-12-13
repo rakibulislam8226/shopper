@@ -1,6 +1,6 @@
 import { type ApiErrorResponse } from '@lib/apiErrors';
 import { axios } from '@plugins/axios';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { type MembershipRole } from './memberships';
 import { type ApiResponse, type PaginationMeta } from './types';
@@ -24,6 +24,8 @@ export interface InventoryBatch {
   other_cost: string | null;
   total_cost: string | null;
   min_price: string | null;
+  /** Usual selling price per unit; a scanned batch QR code fills it in. */
+  sale_price: string | null;
   supplier_name: string | null;
   purchased_at: string;
   created_at: string;
@@ -93,18 +95,41 @@ export interface MovementsPageData {
   meta: PaginationMeta;
 }
 
+export interface BatchDetail {
+  batch: InventoryBatch;
+  viewer_role: MembershipRole;
+}
+
+function batchDetailQuery(shopUid: string | null, batchUid: string | undefined) {
+  return {
+    queryKey: ['inventory-batches', shopUid, 'detail', batchUid],
+    queryFn: async (): Promise<BatchDetail | null> => {
+      const response = await axios.get<ApiResponse<BatchDetail>>(
+        `/shops/${shopUid}/inventory/batches/${batchUid}`,
+      );
+      return response.data.data ?? null;
+    },
+  };
+}
+
 /** One batch. Keyed under `inventory-batches` so every stock change refreshes it. */
 export function useInventoryBatch(shopUid: string | null, batchUid: string | undefined) {
   return useQuery({
-    queryKey: ['inventory-batches', shopUid, 'detail', batchUid],
-    queryFn: async () => {
-      const response = await axios.get<
-        ApiResponse<{ batch: InventoryBatch; viewer_role: MembershipRole }>
-      >(`/shops/${shopUid}/inventory/batches/${batchUid}`);
-      return response.data.data ?? null;
-    },
+    ...batchDetailQuery(shopUid, batchUid),
     enabled: Boolean(shopUid && batchUid),
   });
+}
+
+/**
+ * Looks a batch up on demand (a scanned QR code). Always asks the server, so
+ * the remaining quantity is current. Rejects when the batch isn't this shop's.
+ */
+export function fetchInventoryBatch(
+  queryClient: QueryClient,
+  shopUid: string,
+  batchUid: string,
+): Promise<BatchDetail | null> {
+  return queryClient.fetchQuery({ ...batchDetailQuery(shopUid, batchUid), staleTime: 0 });
 }
 
 export interface MovementsQuery {
@@ -156,6 +181,7 @@ export interface StockInPayload {
   carry_cost?: string;
   other_cost?: string;
   min_price?: string;
+  sale_price?: string;
   purchased_at?: string;
   supplier_name?: string;
   note?: string;

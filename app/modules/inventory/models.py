@@ -45,6 +45,7 @@ class InventoryBatch(BaseModel):
         CheckConstraint("unit_cost >= 0", name="unit_cost_non_negative"),
         CheckConstraint("carry_cost >= 0", name="carry_cost_non_negative"),
         CheckConstraint("other_cost >= 0", name="other_cost_non_negative"),
+        CheckConstraint("sale_price >= 0", name="sale_price_non_negative"),
         # FIFO consumption: "oldest open batches for product X in shop Y".
         Index(
             "ix_inventory_batches_shop_id_product_id_purchased_at",
@@ -81,6 +82,9 @@ class InventoryBatch(BaseModel):
     # Floor sale price for stock sold out of this specific lot; null defers
     # to Product.min_price.
     min_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    # Usual selling price per unit for this lot. Optional; scanning the batch's
+    # QR code at checkout pre-fills the line with it.
+    sale_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
 
     purchased_at: Mapped[date] = mapped_column(Date, nullable=False)
     # Free text — who this lot was bought from. Optional; there is no

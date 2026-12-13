@@ -1,11 +1,13 @@
-import { type InventoryBatch, useInventoryBatches } from '@api/inventory';
+import { fetchInventoryBatch, type InventoryBatch, useInventoryBatches } from '@api/inventory';
 import { type Product, useProductPicker } from '@api/products';
 import { type CheckoutItem, type Sale, useCheckout, useReturnSale, useSales } from '@api/sales';
 import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
+import { QrCameraScanner } from '@components/sales/QrCameraScanner';
 import { Button } from '@components/ui/Button';
 import { Combobox } from '@components/ui/Combobox';
-import { NumberField, TextField } from '@components/ui/FormFields';
+import { FieldLabel } from '@components/ui/FieldLabel';
+import { INPUT_CLASSES, NumberField, TextField } from '@components/ui/FormFields';
 import { CloseIcon } from '@components/ui/icons';
 import { Modal } from '@components/ui/Modal';
 import { Pagination } from '@components/ui/Pagination';
@@ -13,9 +15,12 @@ import { Select, type SelectOption } from '@components/ui/Select';
 import { TableSkeleton } from '@components/ui/Skeleton';
 import { StatusPill } from '@components/ui/StatusPill';
 import { toFieldErrors } from '@lib/apiErrors';
+import { parseBatchQr } from '@lib/batchQr';
+import { cn } from '@lib/cn';
 import { formatCurrency, formatDate, formatDateTime } from '@lib/format';
 import { useAuthStore } from '@stores/auth';
-import { type FormEvent, type KeyboardEvent, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 const PAGE_SIZE = 10;
 const ALL = 'all';
@@ -279,10 +284,23 @@ function SalesTable({
 }
 
 interface CartLine extends CheckoutItem {
-  product: Product;
+  product: Pick<Product, 'uid' | 'name' | 'unit'>;
   /** How the line draws stock, shown in the cart. */
   batchLabel: string;
 }
+
+/** A product can sit in the cart more than once, each line on its own batch. */
+function lineKey(line: Pick<CheckoutItem, 'product_uid' | 'batch_uid'>): string {
+  return `${line.product_uid}:${line.batch_uid ?? 'auto'}`;
+}
+
+type ScanTone = 'success' | 'warning' | 'error';
+
+const SCAN_TONE_CLASSES: Record<ScanTone, string> = {
+  success: 'text-emerald-500',
+  warning: 'text-amber-500',
+  error: 'text-rose-400',
+};
 
 /** Select value for "let the backend take the oldest batches first". */
 const AUTO_BATCH = 'auto';
@@ -327,6 +345,18 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
   const [soldFor, setSoldFor] = useState('');
   const [lineError, setLineError] = useState<string | null>(null);
   const picker = useProductPicker(shopUid, 'active', productUid || null);
+  const queryClient = useQueryClient();
+  const [scanCode, setScanCode] = useState('');
+  const [scanMessage, setScanMessage] = useState<{ tone: ScanTone; text: string } | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [scanBusy, setScanBusy] = useState(false);
+  // Scans run one after another against the latest cart, even when a
+  // scanner fires faster than the batch lookups return.
+  const cartRef = useRef(cart);
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
+  const scanQueue = useRef<Promise<void>>(Promise.resolve());
 
   const inCart = new Set(cart.map((line) => line.product_uid));
   const sellable = picker.products.filter(
@@ -406,11 +436,106 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
         unit_price: unitPrice,
       },
     ]);
+    setScanMessage(null);
     setProductUid('');
     setBatchUid(AUTO_BATCH);
     setQuantity('');
     setUnitPrice('');
     setLineError(null);
+  };
+
+  /** Puts a scanned product into the manual line form for the seller to finish. */
+  const prefillLine = (product: string, batch: string, price: string) => {
+    setProductUid(product);
+    setBatchUid(batch);
+    setQuantity('1');
+    setUnitPrice(price);
+    setLineError(null);
+  };
+
+  const processScan = async (raw: string) => {
+    const scannedUid = parseBatchQr(raw);
+    if (!scannedUid) {
+      setScanMessage({ tone: 'error', text: "That isn't a batch QR code." });
+      return;
+    }
+    const detail = await fetchInventoryBatch(queryClient, shopUid, scannedUid).catch(() => null);
+    if (!detail) {
+      setScanMessage({ tone: 'error', text: 'No batch with this code in this shop.' });
+      return;
+    }
+    const { batch } = detail;
+    const name = batch.product.name;
+
+    if (batch.remaining_quantity === 0) {
+      prefillLine(batch.product.uid, AUTO_BATCH, batch.sale_price ?? '');
+      setScanMessage({
+        tone: 'warning',
+        text: `This batch of ${name} is sold out. Sell it from another batch below if any is in stock.`,
+      });
+      return;
+    }
+    if (batch.sale_price === null) {
+      prefillLine(batch.product.uid, batch.uid, '');
+      setScanMessage({
+        tone: 'warning',
+        text: `${name} has no sale price on this batch. Enter the unit price and add it.`,
+      });
+      return;
+    }
+
+    const key = lineKey({ product_uid: batch.product.uid, batch_uid: batch.uid });
+    const lines = cartRef.current;
+    const existing = lines.find((line) => lineKey(line) === key);
+    let next: CartLine[];
+    if (existing) {
+      const qty = Number(existing.quantity) + 1;
+      if (qty > batch.remaining_quantity) {
+        setScanMessage({
+          tone: 'error',
+          text: `Only ${batch.remaining_quantity} ${batch.product.unit} of ${name} left in this batch.`,
+        });
+        return;
+      }
+      next = lines.map((line) =>
+        lineKey(line) === key ? { ...line, quantity: String(qty) } : line,
+      );
+      setScanMessage({ tone: 'success', text: `${name} × ${qty}` });
+    } else {
+      next = [
+        ...lines,
+        {
+          product: batch.product,
+          product_uid: batch.product.uid,
+          batch_uid: batch.uid,
+          batchLabel: `Scanned · batch bought ${formatDate(batch.purchased_at)}`,
+          quantity: '1',
+          unit_price: batch.sale_price,
+        },
+      ];
+      setScanMessage({
+        tone: 'success',
+        text: `Added ${name} at ${formatCurrency(batch.sale_price)}`,
+      });
+    }
+    cartRef.current = next;
+    setCart(next);
+  };
+
+  const handleScan = (raw: string) => {
+    if (!raw.trim()) return;
+    setScanBusy(true);
+    scanQueue.current = scanQueue.current
+      .then(() => processScan(raw))
+      .finally(() => setScanBusy(false));
+  };
+
+  /** Scanners type the code and press Enter; that must not submit the sale. */
+  const handleScanKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    handleScan(scanCode);
+    setScanCode('');
   };
 
   const handleLineKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -439,6 +564,44 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 rounded-xl border border-dashed border-edge-strong p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-56 flex-1">
+            <label className="flex flex-col gap-1.5">
+              <FieldLabel hint="Scan a batch label with a QR scanner or the camera, or pick a product below as usual.">
+                Scan QR code
+              </FieldLabel>
+              <input
+                type="text"
+                value={scanCode}
+                onChange={(event) => setScanCode(event.target.value)}
+                onKeyDown={handleScanKeyDown}
+                placeholder={scanBusy ? 'Looking up…' : 'Scan or paste a batch code…'}
+                autoFocus
+                autoComplete="off"
+                spellCheck={false}
+                className={INPUT_CLASSES}
+              />
+            </label>
+          </div>
+          <Button
+            type="button"
+            variant={cameraOpen ? 'primary' : 'secondary'}
+            size="lg"
+            onClick={() => setCameraOpen((open) => !open)}
+            aria-pressed={cameraOpen}
+          >
+            {cameraOpen ? 'Stop camera' : 'Use camera'}
+          </Button>
+        </div>
+        {cameraOpen && <QrCameraScanner onScan={handleScan} onClose={() => setCameraOpen(false)} />}
+        {scanMessage && (
+          <p role="status" className={cn('text-sm', SCAN_TONE_CLASSES[scanMessage.tone])}>
+            {scanMessage.text}
+          </p>
+        )}
+      </div>
+
       {/* Enter inside the line inputs adds the line; it must never submit the sale. */}
       <div className="rounded-xl border border-edge-strong p-4" onKeyDown={handleLineKeyDown}>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
@@ -518,7 +681,7 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
             </thead>
             <tbody>
               {cart.map((line) => (
-                <tr key={line.product_uid} className="border-b border-edge-strong last:border-0">
+                <tr key={lineKey(line)} className="border-b border-edge-strong last:border-0">
                   <td className="px-4 py-2.5 font-medium text-text-secondary">
                     {line.product.name}
                     <span className="block text-xs font-normal text-text-muted">
@@ -541,7 +704,7 @@ function CheckoutForm({ shopUid, onDone }: { shopUid: string; onDone: () => void
                       size="icon"
                       aria-label={`Remove ${line.product.name}`}
                       onClick={() =>
-                        setCart((lines) => lines.filter((l) => l.product_uid !== line.product_uid))
+                        setCart((lines) => lines.filter((l) => lineKey(l) !== lineKey(line)))
                       }
                     >
                       <CloseIcon className="h-4 w-4" />

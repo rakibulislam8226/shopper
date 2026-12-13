@@ -12,7 +12,8 @@ import { useProductPicker } from '@api/products';
 import { usePurchaseReturns, useReturnToSupplier } from '@api/purchases';
 import { EmptySection } from '@components/dashboard/EmptySection';
 import { PageHeader } from '@components/dashboard/PageHeader';
-import { Button } from '@components/ui/Button';
+import { BatchQrCard } from '@components/inventory/BatchQrCard';
+import { Button, ButtonLink } from '@components/ui/Button';
 import { Combobox } from '@components/ui/Combobox';
 import { FieldError } from '@components/ui/FieldError';
 import { FieldLabel } from '@components/ui/FieldLabel';
@@ -565,8 +566,12 @@ function StockInForm({
   const minPrice = minPriceEdited ?? costPerUnit ?? '';
   const belowCost =
     minPriceEdited !== null && costPerUnit !== null && Number(minPrice) < Number(costPerUnit);
+  const [salePrice, setSalePrice] = useState('');
+  const belowMin = salePrice !== '' && minPrice !== '' && Number(salePrice) < Number(minPrice);
   const [note, setNote] = useState('');
   const [supplierName, setSupplierName] = useState('');
+  // Set once the stock-in succeeds: the form gives way to the batch's QR code.
+  const [created, setCreated] = useState<InventoryBatch | null>(null);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -579,13 +584,42 @@ function StockInForm({
         carry_cost: carryCost || undefined,
         other_cost: otherCost || undefined,
         min_price: minPrice || undefined,
+        sale_price: salePrice || undefined,
         purchased_at: purchasedAt || undefined,
         supplier_name: supplierName.trim() || undefined,
         note: note || undefined,
       },
-      { onSuccess: (response) => response.status && onDone() },
+      {
+        onSuccess: (response) => {
+          if (!response.status) return;
+          if (response.data) setCreated(response.data);
+          else onDone();
+        },
+      },
     );
   };
+
+  if (created) {
+    return (
+      <div className="flex flex-col gap-5">
+        <div className="rounded-lg border border-edge-strong bg-inset px-4 py-3 text-sm">
+          <p className="font-medium text-text-primary">
+            {created.quantity} {created.product.unit} of {created.product.name} added
+          </p>
+          <p className="text-text-muted">This batch&apos;s QR code is ready to print.</p>
+        </div>
+        <BatchQrCard batch={created} />
+        <div className="flex justify-end gap-2">
+          <ButtonLink variant="secondary" size="lg" to={batchPath(created.uid)}>
+            Open batch
+          </ButtonLink>
+          <Button size="lg" onClick={onDone}>
+            Done
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
@@ -723,6 +757,20 @@ function StockInForm({
                   Use cost
                 </button>
               )}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <NumberField
+            label="Sale price (per unit)"
+            hint="Optional. What you usually sell this batch for. Scanning the batch's QR code at checkout adds it to the sale at this price."
+            value={salePrice}
+            onChange={setSalePrice}
+            error={fieldErrors.sale_price}
+          />
+          {belowMin && (
+            <p className="text-xs text-amber-500">
+              Below the minimum price ({formatCurrency(minPrice)}).
             </p>
           )}
         </div>
