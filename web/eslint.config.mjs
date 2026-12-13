@@ -48,5 +48,14 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Node build scripts (scripts/*.mjs).
+    files: ['**/*.{js,mjs}'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
   prettier,
 );

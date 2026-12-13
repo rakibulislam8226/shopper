@@ -6,25 +6,9 @@ import {
   setStoredTheme,
   type ThemeMode,
 } from '@lib/theme';
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 
-interface ThemeContextValue {
-  /** The user's stored preference — `system` means "follow the OS". */
-  mode: ThemeMode;
-  /** The actual light/dark value in effect right now. */
-  resolved: ResolvedTheme;
-  setMode: (mode: ThemeMode) => void;
-}
-
-const ThemeContext = createContext<ThemeContextValue | null>(null);
+import { ThemeContext } from './themeContext';
 
 /**
  * Owns the theme preference and keeps `<html>` in sync. The blocking script
@@ -66,12 +50,4 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({ mode, resolved, setMode }), [mode, resolved, setMode]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}
-
-export function useTheme(): ThemeContextValue {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error('useTheme must be used within a ThemeProvider');
-  }
-  return context;
 }

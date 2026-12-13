@@ -1,4 +1,4 @@
-import { useTheme } from '@app/ThemeProvider';
+import { useTheme } from '@app/themeContext';
 import { PageHeader } from '@components/dashboard/PageHeader';
 import { CheckIcon, type IconProps, MoonIcon, SunIcon } from '@components/ui/icons';
 import { cn } from '@lib/cn';

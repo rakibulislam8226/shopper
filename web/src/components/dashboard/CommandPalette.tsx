@@ -1,4 +1,4 @@
-import { useTheme } from '@app/ThemeProvider';
+import { useTheme } from '@app/themeContext';
 import { SearchIcon } from '@components/ui/icons';
 import { changeLanguage, useLanguage } from '@lib/language';
 import { signOut } from '@lib/session';

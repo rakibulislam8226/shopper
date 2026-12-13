@@ -1,4 +1,4 @@
-import { useTheme } from '@app/ThemeProvider';
+import { useTheme } from '@app/themeContext';
 import { MoonIcon, SunIcon } from '@components/ui/icons';
 import { useTranslation } from 'react-i18next';
 
